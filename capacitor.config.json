@@ -1,0 +1,26 @@
+{
+  "appId": "com.nocta.player",
+  "appName": "Nocta",
+  "webDir": "mobile/www",
+  "android": {
+    "path": "mobile/android",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "path": "mobile/ios"
+  },
+  "server": {
+    "androidScheme": "http"
+  },
+  "plugins": {
+    "Nodejs": {
+      "nodeDir": "nodejs"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  },
+  "backgroundColor": "#0a0a0c"
+}

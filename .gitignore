@@ -1,0 +1,45 @@
+# Зависимости
+node_modules/
+
+# Сборки
+out/
+dist/
+mobile/www/
+# Проект iOS создаётся при сборке: scripts/ios-prepare.sh
+mobile/ios/
+*.ipa
+*.apk
+*.aab
+*.exe
+*.blockmap
+
+# Недоделанный локальный SDK
+.android-sdk/
+
+# Ключи и секреты: никогда не коммитить
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pass
+*.pem
+*.p12
+*.pfx
+local.properties
+
+# Личные заметки и переписка с ассистентом
+CONTEXT.md
+CLAUDE.md
+.claude/
+.agents/
+graphify-out/
+skills-lock.json
+пример/
+апдейт*.txt
+
+# Журналы и мусор
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

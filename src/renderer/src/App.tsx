@@ -1,0 +1,399 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Rail, RestartBar, TitleBar } from './components/Chrome'
+import { useCurrentTrack } from './components/Controls'
+import { MiniPlayer } from './components/MiniPlayer'
+import { NebulaSmoke, TopSearch } from './components/Nebula'
+import { AuraSky } from './components/Aura'
+import { BloomCanvas } from './components/Bloom'
+import { LiquidLight, LiquidWall } from './components/Liquid'
+import { StageBackdrop } from './components/StagePlayer'
+import { MOBILE } from './lib/platform'
+import {
+  Ambient,
+  ConfirmDialog,
+  EqPanel,
+  ImportDialog,
+  PlaylistPicker,
+  SharePicker,
+  Toasts,
+  TrackContextMenu
+} from './components/Overlays'
+import { accentFor, dominantColor, hexToRgb, type Rgb } from './lib/color'
+import { applyTheme, currentKind, setSystemDark } from './lib/theme'
+import { HomePage } from './pages/Home'
+import { ArtistPage } from './pages/Artist'
+import { CollectionPage } from './pages/Collection'
+import { FollowingPage } from './pages/Following'
+import { LibraryPage, LikedPage, PlaylistPage } from './pages/Library'
+import { ChatPage } from './pages/Chat'
+import { FriendPage, FriendPlaylistPage, FriendsPage } from './pages/Friends'
+import { FriendContextMenu } from './components/FriendMenu'
+import { AtmospherePanel } from './components/AtmospherePanel'
+import { PlaylistContextMenu } from './components/PlaylistMenu'
+import { StartupSplash } from './components/StartupSplash'
+import { ProfilePage } from './pages/Profile'
+import { RoomPage } from './pages/Room'
+import { PlayerPage } from './pages/Player'
+import { SearchPage } from './pages/Search'
+import { SettingsPage } from './pages/Settings'
+import { offerLegacyAccessCleanup } from './lib/legacyAccess'
+import { useAccount } from './store/account'
+import { useLibrary } from './store/library'
+import { initPeers } from './lib/peer'
+import { initRoom } from './store/room'
+import { useFriends } from './store/friends'
+import { engine, initPlayer, usePlayer } from './store/player'
+import { useSettings } from './store/settings'
+import { toast, useUi } from './store/ui'
+import { openProfileLink } from './lib/profileLink'
+
+const VOLUME_STEP = 0.05
+const SEEK_STEP_SEC = 5
+const INK: Rgb = { r: 20, g: 20, b: 24 }
+const MOUSE_BACK = 3
+/** Окно скрыто дольше этого: выгружаем страницу. Короткий Alt+Tab ничего не перерисовывает. */
+const SLEEP_DELAY_MS = 4000
+
+function useTheme() {
+  const theme = useSettings((s) => s.settings.theme)
+  const customTheme = useSettings((s) => s.settings.customTheme)
+  const motion = useSettings((s) => s.settings.motion)
+  const uiStyle = useSettings((s) => s.settings.uiStyle)
+  const miniIsland = useSettings((s) => s.settings.miniIsland)
+  const liquidTint = useSettings((s) => s.settings.liquidTint)
+  const islandScale = useSettings((s) => s.settings.islandScale)
+  const auraDockScale = useSettings((s) => s.settings.auraDockScale)
+  const uiScale = useSettings((s) => s.settings.uiScale)
+  const accentFromCover = useSettings((s) => s.settings.accentFromCover)
+  const customAccent = useSettings((s) => s.settings.accent)
+  const cover = useCurrentTrack()?.cover
+  const [systemTick, setSystemTick] = useState(0)
+
+  useEffect(() => {
+    window.nocta.systemIsDark().then((dark) => {
+      setSystemDark(dark)
+      setSystemTick((n) => n + 1)
+    })
+    return window.nocta.onSystemTheme((dark) => {
+      setSystemDark(dark)
+      setSystemTick((n) => n + 1)
+    })
+  }, [])
+
+  useEffect(() => applyTheme(theme, customTheme), [theme, customTheme, systemTick])
+
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion
+  }, [motion])
+
+  // До отрисовки: иначе первый кадр разметки Nebula успел бы показаться со стилями Original.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.ui = uiStyle
+  }, [uiStyle])
+
+  // Плеер островком (в Aura, Liquid и Bloom всегда), стекло Liquid и размеры панелей, которые меняет правый щелчок.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.mini = miniIsland || uiStyle === 'aura' || uiStyle === 'liquid' || uiStyle === 'bloom' ? 'island' : 'default'
+    root.dataset.tint = liquidTint
+    root.style.setProperty('--island-scale', String(islandScale / 100))
+    root.style.setProperty('--dock-scale', String(auraDockScale / 100))
+  }, [uiStyle, miniIsland, liquidTint, islandScale, auraDockScale])
+
+  // Масштаб на уровне окна: CSS-zoom на корне ломал высоту и ширину каркаса.
+  useEffect(() => window.nocta.setZoom(uiScale / 100), [uiScale])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const light = currentKind() === 'light'
+    const apply = ({ r, g, b }: Rgb) => {
+      const c = `${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}`
+      root.style.setProperty('--accent', `rgb(${c})`)
+      root.style.setProperty('--accent-rgb', c)
+    }
+    const fallback = () => {
+      const custom = hexToRgb(customAccent)
+      const white = custom.r > 240 && custom.g > 240 && custom.b > 240
+      apply(white ? (light ? INK : custom) : accentFor(custom, light))
+    }
+    let alive = true
+    if (accentFromCover && cover) {
+      dominantColor(cover)
+        .then((color) => {
+          if (!alive) return
+          if (color) apply(accentFor(color, light))
+          else fallback()
+        })
+        .catch(() => alive && fallback())
+    } else {
+      fallback()
+    }
+    return () => {
+      alive = false
+    }
+  }, [accentFromCover, cover, customAccent, theme, customTheme, systemTick])
+}
+
+function useKeyboard() {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      const typing = target.matches('input:not([type=range]), textarea, select')
+      const ui = useUi.getState()
+      const p = usePlayer.getState()
+
+      if (e.ctrlKey && e.code === 'KeyF') {
+        e.preventDefault()
+        ui.navigate({ name: 'search' })
+        return
+      }
+      if (e.ctrlKey && e.code === 'Comma') {
+        e.preventDefault()
+        ui.navigate({ name: 'settings' })
+        return
+      }
+      if (e.altKey && e.code === 'ArrowLeft') {
+        e.preventDefault()
+        ui.back()
+        return
+      }
+      if (typing || target.matches('input[type=range]')) return
+
+      if (e.ctrlKey && e.code === 'ArrowRight') p.next()
+      else if (e.ctrlKey && e.code === 'ArrowLeft') p.prev()
+      else if (e.code === 'Space' && !target.matches('button, [role=button]')) p.toggle()
+      else if (e.code === 'ArrowRight') seekBy(SEEK_STEP_SEC)
+      else if (e.code === 'ArrowLeft') seekBy(-SEEK_STEP_SEC)
+      else if (e.code === 'ArrowUp') p.setVolume(Math.min(1, p.volume + VOLUME_STEP))
+      else if (e.code === 'ArrowDown') p.setVolume(Math.max(0, p.volume - VOLUME_STEP))
+      else if (e.code === 'KeyM') p.toggleMute()
+      else if (e.code === 'KeyL') {
+        const track = p.queue[p.index]
+        if (track) useLibrary.getState().toggleLike(track)
+      } else return
+      e.preventDefault()
+    }
+    // Боковая кнопка мыши: в окне без истории браузера её никто другой не обработает.
+    const mouseBack = (e: MouseEvent) => {
+      if (e.button !== MOUSE_BACK) return
+      e.preventDefault()
+      useUi.getState().back()
+    }
+    window.addEventListener('keydown', handler)
+    window.addEventListener('mouseup', mouseBack)
+    return () => {
+      window.removeEventListener('keydown', handler)
+      window.removeEventListener('mouseup', mouseBack)
+    }
+  }, [])
+}
+
+function seekBy(delta: number): void {
+  const { queue, seek } = usePlayer.getState()
+  if (!queue.length || !engine.duration) return
+  seek(Math.max(0, Math.min(engine.duration, engine.position + delta)))
+}
+
+function Route() {
+  const route = useUi((s) => s.route)
+  switch (route.name) {
+    case 'home':
+      return <HomePage />
+    case 'player':
+      return <PlayerPage />
+    case 'search':
+      return <SearchPage />
+    case 'library':
+      return <LibraryPage />
+    case 'playlist':
+      return <PlaylistPage id={route.id} />
+    case 'artist':
+      return <ArtistPage key={route.artist} route={route} />
+    case 'following':
+      return <FollowingPage />
+    case 'liked':
+      return <LikedPage />
+    case 'collection':
+      return <CollectionPage key={route.url} url={route.url} title={route.title} />
+    case 'friends':
+      return <FriendsPage />
+    case 'friend':
+      return <FriendPage key={route.pubkey} pubkey={route.pubkey} />
+    case 'chat':
+      return <ChatPage key={route.pubkey} pubkey={route.pubkey} />
+    case 'friend-playlist':
+      return <FriendPlaylistPage key={`${route.pubkey}:${route.pid}`} route={route} />
+    case 'profile':
+      return <ProfilePage />
+    case 'room':
+      return <RoomPage />
+    case 'settings':
+      return <SettingsPage />
+  }
+}
+
+export function App() {
+  const [ready, setReady] = useState(false)
+  const routeName = useUi((s) => s.route.name)
+  const hasTrack = usePlayer((s) => s.queue.length > 0)
+  const asleep = useUi((s) => s.asleep)
+  const uiStyle = useSettings((s) => s.settings.uiStyle)
+  const testPlayerMode = useSettings((s) => s.settings.testPlayerMode)
+  const stageActive = routeName === 'player' && testPlayerMode && hasTrack && !asleep
+  // Каркас Nebula только на компьютере: на телефоне остаются нижние вкладки, меняется лишь вид.
+  const nebulaDesk = uiStyle === 'nebula' && !MOBILE && !stageActive
+  useTheme()
+  useKeyboard()
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.stage = stageActive ? 'on' : 'off'
+  }, [stageActive])
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.asleep = asleep ? '1' : '0'
+  }, [asleep])
+
+  useEffect(() => {
+    Promise.all([useSettings.getState().load(), useLibrary.getState().load()]).then(() => {
+      initPlayer()
+      usePlayer.getState().restoreSession()
+      setReady(true)
+      // Правка медиатеки с другого устройства того же аккаунта.
+      window.nocta.onSyncLibrary((patch) => useLibrary.getState().applySync(patch))
+      void useAccount.getState().init()
+      void useFriends.getState().init().then(() => {
+        initPeers()
+        initRoom()
+      })
+      void offerLegacyAccessCleanup()
+    })
+  }, [])
+
+  // Кнопка «Назад» Android: шаг по истории страниц, на первой странице программа сворачивается.
+  useEffect(() => {
+    const onBack = (e: Event) => {
+      const ui = useUi.getState()
+      if (ui.route.name === 'player' || ui.history.length) {
+        e.preventDefault()
+        if (ui.history.length) ui.back()
+        else ui.navigate({ name: 'home' })
+      }
+    }
+    window.addEventListener('nocta-back', onBack)
+    return () => window.removeEventListener('nocta-back', onBack)
+  }, [])
+
+  // Окно свернули или убрали в трей: через несколько секунд страница выгружается, кэш картинок сбрасывается.
+  // Звук, друзья и комната живут вне React и работают дальше. Вернули окно: страница рисуется заново.
+  useEffect(() => {
+    let timer = 0
+    const set = (hidden: boolean) => {
+      window.clearTimeout(timer)
+      if (!hidden) return useUi.setState({ asleep: false })
+      timer = window.setTimeout(() => {
+        useUi.setState({ asleep: true })
+        window.setTimeout(() => window.nocta.freeMemory(), 500)
+      }, SLEEP_DELAY_MS)
+    }
+    const onVisibility = () => set(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    const off = window.nocta.onWindowVisibility(set)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  // Ссылка на профиль: та, с которой запустили, и те, что пришли при открытой программе.
+  useEffect(() => {
+    void window.nocta.takeProfileLink().then((link) => link && openProfileLink(link))
+    return window.nocta.onProfileLink(openProfileLink)
+  }, [])
+
+  // Новая версия на GitHub: раз за запуск, через несколько секунд, чтобы не мешать открытию.
+  useEffect(() => {
+    const timer = window.setTimeout(async () => {
+      const update = await window.nocta.checkUpdate().catch(() => null)
+      if (!update) return
+      useUi.getState().askConfirm({
+        title: 'Вышла новая версия',
+        text: `Nocta ${update.version} уже на GitHub, у вас ${update.current}. Скачайте её и установите поверх: медиатека и настройки сохранятся.`,
+        action: 'Скачать',
+        cancel: 'Позже',
+        tone: 'primary',
+        onConfirm: () => window.nocta.openExternal(update.url)
+      })
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  // Щелчок по уведомлению Windows о сообщении открывает эту переписку.
+  useEffect(() => window.nocta.onOpenChat((pubkey) => useUi.getState().navigate({ name: 'chat', pubkey })), [])
+
+  useEffect(() => {
+    const told = new Set<string>()
+    let hadOutage = false
+    const off = window.nocta.onSourceDown((label) => {
+      hadOutage = true
+      if (told.has(label)) return
+      told.add(label)
+      toast(`${label} не отвечает из вашей сети. После смены VPN/обхода подключение обновится само или через Настройки → Источники.`, 'error')
+    })
+    const autoReconnect = () => {
+      if (!hadOutage) return
+      hadOutage = false
+      told.clear()
+      void window.nocta.reconnectSources().catch(() => {})
+    }
+    window.addEventListener('online', autoReconnect)
+    window.addEventListener('focus', autoReconnect)
+    return () => {
+      off()
+      window.removeEventListener('online', autoReconnect)
+      window.removeEventListener('focus', autoReconnect)
+    }
+  }, [])
+
+  const showMini = hasTrack && routeName !== 'player' && !asleep
+  return (
+    <div className={`app ${showMini ? 'has-mini' : ''}`}>
+      {/* В Live-режиме свой размытый фон на уровне .app; в остальных — фон текущей темы. */}
+      {!asleep &&
+        (stageActive ? (
+          <StageBackdrop />
+        ) : uiStyle === 'aura' ? (
+          <AuraSky />
+        ) : uiStyle === 'liquid' ? (
+          <LiquidWall />
+        ) : uiStyle === 'bloom' ? (
+          <BloomCanvas />
+        ) : (
+          <Ambient />
+        ))}
+      {!stageActive && uiStyle === 'liquid' && <LiquidLight />}
+      <TitleBar />
+      <RestartBar />
+      <div className="body">
+        <Rail />
+        {/* Обёртка есть всегда: при смене интерфейса страница не создаётся заново. В Original она не даёт рамки (display: contents). */}
+        <div className="stage">
+          {nebulaDesk && !asleep && <NebulaSmoke />}
+          <main className="content" data-route={routeName}>{ready && !asleep && <Route />}</main>
+          {nebulaDesk && routeName !== 'search' && <TopSearch />}
+        </div>
+      </div>
+      {showMini && <MiniPlayer />}
+      <EqPanel />
+      <AtmospherePanel />
+      <TrackContextMenu />
+      <PlaylistContextMenu />
+      <PlaylistPicker />
+      <SharePicker />
+      <ImportDialog />
+      <ConfirmDialog />
+      <FriendContextMenu />
+      <Toasts />
+      <StartupSplash ready={ready} />
+    </div>
+  )
+}

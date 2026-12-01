@@ -1,0 +1,123 @@
+/*
+ * Плеер островком в любом интерфейсе: Настройки → Оформление → «Плеер островком» (settings.miniIsland),
+ * в Aura и Liquid он такой всегда. App ставит на корень data-mini="island" и --island-scale (правый щелчок
+ * по островку или ползунок в настройках). Подключён после nebula.css: островок заменяет её полосу во всю ширину.
+ * Здесь только форма и место; цвет стекла каждый интерфейс задаёт сам.
+ */
+
+:root[data-ui='original'],
+:root[data-ui='nebula'],
+:root[data-ui='vinyl'],
+:root[data-ui='bloom'] {
+  /* Островок встаёт по центру области страниц, а не всего окна: слева панель разделов. */
+  --island-left: var(--rail);
+}
+
+:root[data-mini='island']:not([data-mobile]) .mini {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: var(--island-left, 0px);
+  z-index: 5;
+  width: min(1040px, calc(100% - var(--island-left, 0px) - 48px));
+  margin: 0 auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: 30px;
+  background: var(--bg-overlay);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px var(--line-strong),
+    0 30px 70px -26px rgba(var(--accent-rgb), 0.45),
+    0 24px 50px -22px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(30px) saturate(1.7);
+  zoom: var(--island-scale, 1);
+}
+
+:root[data-mini='island']:not([data-mobile]) .mini-body {
+  gap: 14px;
+  height: 84px;
+  padding: 0 20px 0 14px;
+}
+
+:root[data-mini='island']:not([data-mobile]) .mini-track .cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+:root[data-mini='island']:not([data-mobile]) .mini .play-btn-md {
+  width: 46px;
+  height: 46px;
+}
+
+:root[data-mini='island']:not([data-mobile]) .has-mini .page {
+  padding-bottom: calc(150px * var(--island-scale, 1));
+}
+
+/* Размытая обложка на весь островок, без растворения по краям, как у полосы Nebula. */
+:root[data-mini='island'] .mini-backdrop {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+:root[data-mini='island'] .mini-backdrop .cover {
+  width: 100%;
+  opacity: 0.3;
+  filter: blur(44px) saturate(1.7);
+}
+
+/* Nebula: панель с содержимым снова с отступом снизу, островок плывёт над ней. */
+:root[data-ui='nebula'][data-mini='island']:not([data-mobile]) .has-mini .stage {
+  margin-bottom: 10px;
+}
+
+/* Телефон: островок над нижними вкладками, а не прилеплен к ним. */
+:root[data-mini='island'][data-mobile] .mini {
+  right: 10px;
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + 10px);
+  left: 10px;
+  border-width: 0;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    0 20px 44px -18px rgba(0, 0, 0, 0.6);
+}
+
+/* Размер панели по правому щелчку (SizeMenu.tsx): над всеми панелями, в виде обычного меню. */
+.size-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.size-menu {
+  display: grid;
+  gap: 10px;
+  width: 270px;
+  padding: 14px;
+}
+
+.size-menu strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.size-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.size-menu-row span {
+  flex: none;
+  min-width: 42px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.size-menu .btn {
+  justify-self: start;
+}

@@ -1,0 +1,116 @@
+# IPA для iPhone собирается только здесь: Xcode есть лишь на macOS.
+# Файл без подписи: его ставят через Sideloadly или AltStore со своим Apple ID.
+# Подпись и TestFlight требуют платного аккаунта разработчика Apple.
+# После сборки программа запускается в симуляторе, снимок экрана лежит в артефактах.
+name: iOS IPA
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Релиз, к которому приложить IPA (например v0.17.0). Пусто: только собрать.'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # На macOS установка плагина Node.js скачивает NodeMobile.xcframework (SHA-256 закреплён в плагине).
+      - name: Зависимости
+        run: npm ci
+
+      - name: Проверка типов и тесты
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Интерфейс и главный процесс для телефона
+        # ID Discord и ключ разработчика не лежат в репозитории: их подставляет сборка из секретов.
+        env:
+          NOCTA_DISCORD_APP_ID: ${{ secrets.NOCTA_DISCORD_APP_ID }}
+          NOCTA_DEVELOPER_PUBKEY: ${{ secrets.NOCTA_DEVELOPER_PUBKEY }}
+        run: npm run android:web
+
+      - name: Проект Xcode
+        run: bash scripts/ios-prepare.sh
+
+      - name: Сборка для iPhone без подписи
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -40
+          RAW_VER="${TAG#v}"
+          VERSION="${RAW_VER:-$(node -p "require('./package.json').version")}"
+          rm -rf Payload && mkdir Payload
+          cp -R build-ios/Build/Products/Release-iphoneos/App.app Payload/
+          mkdir -p dist
+          zip -qry "dist/Nocta-$VERSION.ipa" Payload
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nocta-ipa
+          path: dist/*.ipa
+
+      # Проверка запуска: программа должна открыться в симуляторе и не упасть за 40 секунд.
+      - name: Запуск в симуляторе
+        id: simulator
+        continue-on-error: true
+        run: |
+          xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+          UDID=$(xcrun simctl list devices available -j | node -e "
+            const all = Object.values(JSON.parse(require('fs').readFileSync(0, 'utf8')).devices).flat()
+            console.log((all.find((d) => /^iPhone 1[5-9]|^iPhone 2/.test(d.name)) ?? all.find((d) => d.name.startsWith('iPhone'))).udid)")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build-sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$UDID" com.nocta.player
+          sleep 40
+          xcrun simctl io "$UDID" screenshot simulator.png
+          # Журнал главного процесса: при «нет соединения» там настоящая причина (DNS, сертификат, обрыв).
+          DATA=$(xcrun simctl get_app_container "$UDID" com.nocta.player data)
+          find "$DATA" -name errors.log -exec cp {} errors.log \; || true
+          echo "--- errors.log ---"; cat errors.log 2>/dev/null || echo "(пусто)"
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.nocta.player; then
+            echo "Программа не работает через 40 секунд после запуска"; exit 1
+          fi
+          echo "Работает 40 с"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nocta-ios-simulator
+          path: |
+            simulator.png
+            errors.log
+          if-no-files-found: ignore
+
+      - name: Приложить к релизу
+        if: github.event_name == 'release' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" dist/*.ipa --clobber
+
+      - name: Итог проверки в симуляторе
+        if: steps.simulator.outcome == 'failure'
+        run: |
+          echo "::warning::IPA собран и приложен, но запуск в симуляторе не прошёл: см. шаг «Запуск в симуляторе»."

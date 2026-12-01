@@ -1,0 +1,81 @@
+# AppImage собирается на настоящем Linux: на Windows electron-builder не может создать
+# символические ссылки внутри AppImage. После сборки программа запускается на виртуальном
+# экране: она должна открыться и не упасть. Готовый файл прикладывается к релизу.
+name: Linux AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Релиз, к которому приложить AppImage (например v0.13.0). Пусто: только собрать.'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Проверка типов и тесты
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Сборка AppImage
+        # ID Discord и ключ разработчика не лежат в репозитории: их подставляет сборка из секретов.
+        env:
+          NOCTA_DISCORD_APP_ID: ${{ secrets.NOCTA_DISCORD_APP_ID }}
+          NOCTA_DEVELOPER_PUBKEY: ${{ secrets.NOCTA_DEVELOPER_PUBKEY }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          npm run dist:linux
+          RAW_VER="${TAG#v}"
+          if [ -n "$RAW_VER" ]; then
+            SRC=$(ls dist/Nocta-*.AppImage | head -n 1)
+            DST="dist/Nocta-$RAW_VER.AppImage"
+            if [ "$SRC" != "$DST" ]; then mv "$SRC" "$DST"; fi
+          fi
+          ls -lh dist/*.AppImage
+
+      - name: Запуск на виртуальном экране
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libfuse2t64 > /dev/null
+          APP=$(ls dist/Nocta-*.AppImage)
+          chmod +x "$APP"
+          DATA=$(mktemp -d)
+          xvfb-run -a "$APP" --no-sandbox --user-data-dir="$DATA" > run.log 2>&1 &
+          sleep 25
+          if ! pgrep -f "Nocta-.*AppImage|/nocta" > /dev/null; then
+            echo "Программа не запустилась или упала:"; cat run.log; exit 1
+          fi
+          # Строки « net: » это отказ сети у источника (сервис недоступен с машины GitHub), а не сбой программы.
+          if [ -f "$DATA/errors.log" ] && grep -q ' net: ' "$DATA/errors.log"; then echo "сеть:"; grep ' net: ' "$DATA/errors.log"; fi
+          if [ -f "$DATA/errors.log" ] && grep -vq ' net: ' "$DATA/errors.log"; then echo "errors.log:"; cat "$DATA/errors.log"; exit 1; fi
+          echo "Работает 25 с, ошибок нет"; tail -20 run.log
+          pkill -f "Nocta-.*AppImage" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nocta-appimage
+          path: dist/*.AppImage
+
+      - name: Приложить к релизу
+        if: github.event_name == 'release' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" dist/*.AppImage --clobber

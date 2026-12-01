@@ -1,0 +1,601 @@
+/*
+ * Liquid: четвёртый интерфейс Nocta, жидкое стекло как на айфоне. Обои из размытой обложки (LiquidWall),
+ * вкладки капсулой внизу (LiquidRail), плеер капсулой над ними, крупные заголовки. Стекло почти не размыто,
+ * а преломляет то, что под ним: на компьютере фильтр #liquid-refract (Liquid.tsx), край стекла горит бликом,
+ * который следует за курсором (--lx, --ly). «Прозрачное» или «Тонированное» стекло: data-tint на корне.
+ *
+ * Все правила под :root[data-ui='liquid'] или на классах только из разметки Liquid: другие интерфейсы не меняются.
+ * Без :has() и без color-mix() вне @supports: телефонный WebView бывает старым (Chrome 103).
+ */
+
+:root[data-ui='liquid'] {
+  --lg-fill: rgba(255, 255, 255, 0.07);
+  --lg-fill-strong: rgba(255, 255, 255, 0.16);
+  --lg-rim: rgba(255, 255, 255, 0.55);
+  --lg-rim-soft: rgba(255, 255, 255, 0.12);
+  --lg-blur: blur(12px) saturate(1.9) brightness(1.08);
+  --lg-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
+  --lg-tabs: 64px;
+  --bg-overlay: rgba(30, 30, 36, 0.5);
+  --radius: 18px;
+  --radius-l: 28px;
+}
+
+:root[data-ui='liquid'][data-tint='tinted'] {
+  --lg-fill: rgba(24, 24, 30, 0.66);
+  --lg-fill-strong: rgba(255, 255, 255, 0.14);
+  --bg-overlay: rgba(24, 24, 30, 0.82);
+}
+
+:root[data-ui='liquid'][data-kind='light'] {
+  --lg-fill: rgba(255, 255, 255, 0.34);
+  --lg-fill-strong: rgba(255, 255, 255, 0.85);
+  --lg-rim: rgba(255, 255, 255, 0.95);
+  --lg-rim-soft: rgba(20, 20, 40, 0.07);
+  --lg-shadow: 0 14px 36px -16px rgba(30, 30, 60, 0.3);
+  --bg-overlay: rgba(255, 255, 255, 0.58);
+}
+
+:root[data-ui='liquid'][data-kind='light'][data-tint='tinted'] {
+  --lg-fill: rgba(255, 255, 255, 0.8);
+  --bg-overlay: rgba(255, 255, 255, 0.86);
+}
+
+/* Стекло: почти прозрачная заливка, яркая кромка сверху, тень снизу. */
+:root[data-ui='liquid'] .liquid-tabs,
+:root[data-ui='liquid'] .mini,
+:root[data-ui='liquid'] .liquid-hero-panel,
+:root[data-ui='liquid'] .liquid-round,
+:root[data-ui='liquid'] .tabs,
+:root[data-ui='liquid'] .search-bar,
+:root[data-ui='liquid'] .settings-card,
+:root[data-ui='liquid'] .transport-card,
+:root[data-ui='liquid'] .btn:not(.btn-primary):not(.btn-light):not(.btn-danger) {
+  border-color: transparent;
+  background: var(--lg-fill);
+  box-shadow:
+    inset 0 1px 1px var(--lg-rim),
+    inset 0 -1px 1px var(--lg-rim-soft),
+    inset 0 0 0 1px var(--lg-rim-soft),
+    var(--lg-shadow);
+  backdrop-filter: var(--lg-blur);
+}
+
+/* Преломление: то, что под плавающим стеклом, изгибается, как сквозь каплю. Только Chromium, то есть компьютер. */
+:root[data-ui='liquid']:not([data-mobile]) .liquid-tabs,
+:root[data-ui='liquid']:not([data-mobile]) .mini,
+:root[data-ui='liquid']:not([data-mobile]) .liquid-hero-panel {
+  backdrop-filter: url(#liquid-refract) blur(8px) saturate(1.9) brightness(1.08);
+}
+
+/* Блик по краю стекла: светится только кромка, ярче всего там, где курсор. */
+:root[data-ui='liquid'] .liquid-tabs::before,
+:root[data-ui='liquid'] .mini::before,
+:root[data-ui='liquid'] .liquid-hero-panel::before {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: radial-gradient(220px circle at var(--lx, 30%) var(--ly, -40%), rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.08) 70%);
+  pointer-events: none;
+  content: '';
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* Мягкий отсвет внутри стекла под курсором. */
+:root[data-ui='liquid'] .liquid-tabs::after,
+:root[data-ui='liquid'] .liquid-hero-panel::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(180px circle at var(--lx, 30%) var(--ly, -40%), rgba(255, 255, 255, 0.1), transparent 70%);
+  pointer-events: none;
+  content: '';
+}
+
+.liquid-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* Обои: размытая обложка во весь экран под вуалью. */
+.liquid-wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.liquid-wall .cover {
+  position: absolute;
+  inset: -18%;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  opacity: 0.6;
+  filter: blur(70px) saturate(1.8);
+  animation: fade 900ms var(--ease);
+}
+
+.liquid-wall .cover svg {
+  display: none;
+}
+
+.liquid-wall::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5));
+  content: '';
+}
+
+:root[data-kind='light'] .liquid-wall .cover {
+  opacity: 0.45;
+  filter: blur(70px) saturate(1.6) brightness(1.3);
+}
+
+:root[data-kind='light'] .liquid-wall::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.6));
+}
+
+/* Компьютер: разделы не слева, а капсулой снизу; заголовок окна прозрачный и тонкий. */
+
+:root[data-ui='liquid']:not([data-mobile]) {
+  --rail: 0px;
+  --titlebar: 44px;
+}
+
+.liquid-tabs {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  z-index: 30;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  width: auto;
+  height: var(--lg-tabs);
+  padding: 5px;
+  border-radius: 32px;
+  transform: translateX(-50%);
+  animation: liquid-rise var(--slow) var(--spring);
+}
+
+@keyframes liquid-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px) scale(0.9);
+  }
+}
+
+.liquid-tabs .rail-btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 84px;
+  height: 54px;
+  border-radius: 27px;
+  color: var(--text-2);
+  transition:
+    color var(--normal) var(--ease),
+    transform var(--fast);
+}
+
+@media (hover: hover) {
+  .liquid-tabs .rail-btn:hover {
+    background: transparent;
+    color: var(--text);
+  }
+}
+
+.liquid-tabs .rail-btn.is-active {
+  color: rgb(var(--accent-rgb));
+}
+
+.liquid-tabs .rail-btn > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.liquid-tabs .rail-label {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.liquid-tabs .rail-badge {
+  top: 2px;
+  right: 18px;
+}
+
+/* Капля под открытой вкладкой: переезжает и на ходу вытягивается (useSlidingLight с stretch). */
+.liquid-tabs .dock-light {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  height: 54px;
+  border-radius: 27px;
+  background: var(--lg-fill-strong);
+  box-shadow:
+    inset 0 1px 1px var(--lg-rim),
+    inset 0 0 12px rgba(255, 255, 255, 0.12),
+    0 6px 16px -6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition:
+    transform 560ms var(--spring),
+    width 560ms var(--spring),
+    opacity var(--fast);
+}
+
+/* Меню «Ещё» раскрывается над капсулой по центру. */
+:root[data-ui='liquid']:not([data-mobile]) .more-pop {
+  bottom: calc(var(--lg-tabs) + 28px);
+  left: 50%;
+  margin-left: -112px;
+  border: 0;
+  transform-origin: bottom center;
+}
+
+/* Плеер капсулой над вкладками, как на айфоне. */
+:root[data-ui='liquid']:not([data-mobile]) .mini {
+  bottom: calc(16px + var(--lg-tabs) + 12px);
+  width: min(760px, calc(100% - 48px));
+  border-radius: 34px;
+}
+
+:root[data-ui='liquid']:not([data-mobile]) .mini-body {
+  height: 68px;
+  padding: 0 14px 0 10px;
+}
+
+:root[data-ui='liquid']:not([data-mobile]) .mini-track .cover {
+  width: 50px;
+  height: 50px;
+  border-radius: 25px;
+}
+
+:root[data-ui='liquid'] .mini-backdrop .cover {
+  opacity: 0.22;
+}
+
+:root[data-ui='liquid'] .mini .play-btn {
+  background: var(--text);
+  color: var(--bg);
+}
+
+:root[data-ui='liquid']:not([data-mobile]) .page {
+  padding: 8px 40px calc(var(--lg-tabs) + 56px);
+}
+
+:root[data-ui='liquid']:not([data-mobile]) .has-mini .page {
+  padding-bottom: calc(var(--lg-tabs) + 56px + 80px * var(--island-scale, 1));
+}
+
+/* Крупные заголовки, как Large Title на айфоне. */
+:root[data-ui='liquid'] h1,
+:root[data-ui='liquid'] .settings-title {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+:root[data-ui='liquid']:not([data-mobile]) .collection-text h1 {
+  font-size: clamp(30px, 4vw, 48px);
+}
+
+:root[data-ui='liquid'] .section-head h2 {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+:root[data-ui='liquid'] .btn,
+:root[data-ui='liquid'] .tabs,
+:root[data-ui='liquid'] .tabs button {
+  border-radius: 999px;
+}
+
+:root[data-ui='liquid'] .tabs button.is-active {
+  background: var(--lg-fill-strong);
+  box-shadow: inset 0 1px 1px var(--lg-rim);
+  color: var(--text);
+}
+
+:root[data-ui='liquid'] .card-cover {
+  border-radius: 16px;
+}
+
+:root[data-ui='liquid'] .collection-cover,
+:root[data-ui='liquid'] .player-cover {
+  border-radius: 26px;
+  box-shadow: 0 30px 70px -26px rgba(0, 0, 0, 0.7);
+}
+
+:root[data-ui='liquid'] .settings-card,
+:root[data-ui='liquid'] .transport-card {
+  border-radius: 24px;
+}
+
+:root[data-ui='liquid'] .search-bar {
+  border-radius: 999px;
+}
+
+/* Главная: карточка «Ваш микс» как виджет */
+
+.liquid-hero {
+  position: relative;
+  height: clamp(250px, 40vh, 360px);
+  margin: 6px 0 30px;
+  overflow: hidden;
+  border-radius: 34px;
+  isolation: isolate;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 30px 70px -30px rgba(0, 0, 0, 0.7);
+}
+
+.liquid-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.liquid-hero-wash {
+  position: absolute;
+  inset: -30%;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  filter: blur(40px) saturate(1.6);
+  transform: scale(1.05);
+}
+
+.liquid-hero-wash svg {
+  display: none;
+}
+
+/* Веер обложек справа: передняя крупнее, задние повёрнуты и чуть в стороне. */
+.liquid-hero-fan {
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 7%, 90px);
+  width: clamp(130px, 19vw, 210px);
+  aspect-ratio: 1;
+  transform: translateY(-58%);
+}
+
+.liquid-hero-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.7);
+  transition: transform var(--slow) var(--spring);
+}
+
+.liquid-hero-card.is-1 {
+  z-index: -1;
+  transform: translate(-34%, 6%) rotate(-11deg) scale(0.86);
+}
+
+.liquid-hero-card.is-2 {
+  z-index: -2;
+  transform: translate(-62%, 12%) rotate(-21deg) scale(0.74);
+  opacity: 0.85;
+}
+
+@media (hover: hover) {
+  .liquid-hero:hover .liquid-hero-card.is-1 {
+    transform: translate(-44%, 2%) rotate(-14deg) scale(0.88);
+  }
+
+  .liquid-hero:hover .liquid-hero-card.is-2 {
+    transform: translate(-82%, 6%) rotate(-26deg) scale(0.76);
+  }
+}
+
+.liquid-hero-panel {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 16px 16px 24px;
+  border-radius: 26px;
+}
+
+.liquid-hero-text {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.liquid-hero-text h1 {
+  color: #fff;
+  font-size: clamp(30px, 3.6vw, 44px);
+  line-height: 1;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+}
+
+.liquid-hero-text p {
+  margin-top: 6px;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.liquid-hero-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.liquid-round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #fff;
+  transition: transform var(--normal) var(--spring);
+}
+
+.liquid-play {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.55);
+  transition: transform var(--normal) var(--spring);
+}
+
+.liquid-play:not(:disabled) svg {
+  margin-left: 2px;
+}
+
+.liquid-hero.is-playing .liquid-play svg {
+  margin-left: 0;
+}
+
+@media (hover: hover) {
+  .liquid-round:hover:not(:disabled),
+  .liquid-play:hover:not(:disabled) {
+    transform: scale(1.07);
+  }
+}
+
+.liquid-round:active:not(:disabled),
+.liquid-play:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+/*
+ * Телефон: те же нижние вкладки и мини-плеер, что в Original, только капсулами жидкого стекла.
+ * Преломления и бегущего блика нет: на телефоне стекло просто размыто.
+ */
+
+:root[data-ui='liquid'][data-mobile] .rail {
+  width: auto;
+  height: var(--tabbar);
+  margin: 0 10px calc(var(--safe-bottom) + 8px);
+  padding: 4px;
+  border-top: 0;
+  border-radius: 30px;
+  background: var(--lg-fill);
+  box-shadow:
+    inset 0 1px 1px var(--lg-rim),
+    inset 0 0 0 1px var(--lg-rim-soft),
+    var(--lg-shadow);
+  backdrop-filter: var(--lg-blur);
+}
+
+:root[data-ui='liquid'][data-mobile] .rail-btn {
+  height: 50px;
+  border-radius: 25px;
+}
+
+:root[data-ui='liquid'][data-mobile] .rail-btn.is-active {
+  background: var(--lg-fill-strong);
+  box-shadow: inset 0 1px 1px var(--lg-rim);
+  color: rgb(var(--accent-rgb));
+}
+
+:root[data-ui='liquid'][data-mobile] .mini {
+  border-radius: 30px;
+}
+
+:root[data-ui='liquid'][data-mobile] .liquid-hero {
+  height: 230px;
+  margin: 0 0 20px;
+  border-radius: 28px;
+}
+
+:root[data-ui='liquid'][data-mobile] .liquid-hero-fan {
+  top: 38%;
+  right: 22px;
+  width: 112px;
+}
+
+:root[data-ui='liquid'][data-mobile] .liquid-hero-panel {
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 12px 12px 12px 18px;
+}
+
+:root[data-ui='liquid'][data-mobile] .liquid-hero-text h1 {
+  font-size: 28px;
+}
+
+/* Схема в настройках: обои, карточка, плеер-капсула и вкладки-капсула внизу. */
+.ui-preview.is-liquid {
+  display: block;
+  padding: 0;
+  background: linear-gradient(140deg, #3b5bdb, #c2255c 55%, #f08c00);
+}
+
+.up-wall {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.up-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6);
+}
+
+.up-pill {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  width: 56%;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  transform: translateX(-50%);
+}
+
+.up-tabbar {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 46%;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  transform: translateX(-50%);
+}

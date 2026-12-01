@@ -1,0 +1,853 @@
+/*
+ * Aura: третий интерфейс Nocta. Окно это небо из цветов обложки (AuraSky в components/Aura.tsx), вся оболочка
+ * из матового стекла над ним: разделы капсулой по центру заголовка, плеер островом снизу, страницы без панели.
+ * Цвет даёт только музыка: сама оболочка бесцветная. Сами по себе движутся только небо и орбита на главной.
+ *
+ * Все правила под :root[data-ui='aura'] или на классах, которые есть только в разметке Aura, поэтому Original
+ * и Nebula от этого файла не меняются. Цвета берутся из переменных темы: Aura работает с любой темой.
+ * Без :has() и без color-mix() вне @supports: телефонный WebView бывает старым (Chrome 103 в BlueStacks).
+ * Цвета неба --aura-1..3 ставит AuraSky на корень; запасные значения здесь те же, что AURA_FALLBACK.
+ */
+
+:root[data-ui='aura'] {
+  --aura-glass: rgba(255, 255, 255, 0.07);
+  --aura-glass-strong: rgba(255, 255, 255, 0.13);
+  --aura-edge: rgba(255, 255, 255, 0.16);
+  --aura-edge-soft: rgba(255, 255, 255, 0.07);
+  --aura-blur: blur(32px) saturate(1.8);
+  --aura-shadow: 0 26px 60px -20px rgba(0, 0, 0, 0.6);
+  --aura-display: 'Unbounded Variable', 'Onest Variable', sans-serif;
+  /* Меню, окна и всплывающие сообщения уже размывают фон: прозрачнее, и они становятся тем же стеклом. */
+  --bg-overlay: rgba(24, 22, 34, 0.58);
+  --radius: 16px;
+  --radius-l: 26px;
+}
+
+:root[data-ui='aura'][data-kind='light'] {
+  --aura-glass: rgba(255, 255, 255, 0.46);
+  --aura-glass-strong: rgba(255, 255, 255, 0.78);
+  --aura-edge: rgba(255, 255, 255, 0.95);
+  --aura-edge-soft: rgba(20, 20, 40, 0.07);
+  --aura-shadow: 0 24px 60px -24px rgba(40, 30, 90, 0.32);
+  --bg-overlay: rgba(255, 255, 255, 0.62);
+}
+
+/* Стекло: полупрозрачная заливка, светлая кромка сверху, тонкий контур. Размытие добавляют только плавающие части. */
+:root[data-ui='aura'] .aura-dock,
+:root[data-ui='aura'] .mini,
+:root[data-ui='aura'] .aura-chip,
+:root[data-ui='aura'] .tabs,
+:root[data-ui='aura'] .settings-card,
+:root[data-ui='aura'] .transport-card,
+:root[data-ui='aura'] .search-bar {
+  border-color: transparent;
+  background: var(--aura-glass);
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft);
+}
+
+/* Небо */
+
+.aura-sky {
+  --beat: 0;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Вуаль сверху вниз и по краям: текст читается, а цвет остаётся в середине окна. */
+.aura-sky::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(120% 85% at 50% 38%, transparent 35%, var(--bg) 100%),
+    linear-gradient(to bottom, transparent 55%, var(--bg));
+  opacity: 0.5;
+  content: '';
+}
+
+/* Зерно: без него большие градиенты расслаиваются полосами, а с ним небо похоже на свет, а не на заливку. */
+.aura-sky::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.07;
+  content: '';
+}
+
+:root[data-kind='light'] .aura-sky::after {
+  opacity: 0.12;
+}
+
+/* Пульс на ударах баса: --beat от 0 до 1 пишет AuraSky, короткий переход сглаживает атаку. */
+.aura-bloom {
+  position: absolute;
+  inset: -12%;
+  opacity: calc(0.78 + var(--beat) * 0.35);
+  transform: scale(calc(1 + var(--beat) * 0.12));
+  transition:
+    transform 90ms ease-out,
+    opacity 90ms ease-out;
+  will-change: transform, opacity;
+}
+
+.aura-bloom i {
+  position: absolute;
+  width: 64vmax;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, currentColor, transparent);
+  opacity: 0.85;
+  transition: color 1.8s var(--ease);
+  will-change: transform;
+}
+
+.aura-bloom i:nth-child(1) {
+  top: -24%;
+  left: -16%;
+  color: rgb(var(--aura-1, 109, 92, 255));
+  animation: aura-drift-a 38s ease-in-out infinite alternate;
+}
+
+.aura-bloom i:nth-child(2) {
+  top: -10%;
+  right: -22%;
+  color: rgb(var(--aura-2, 255, 95, 162));
+  animation: aura-drift-b 47s ease-in-out infinite alternate;
+}
+
+.aura-bloom i:nth-child(3) {
+  bottom: -34%;
+  left: 14%;
+  width: 72vmax;
+  color: rgb(var(--aura-3, 46, 197, 211));
+  animation: aura-drift-c 55s ease-in-out infinite alternate;
+}
+
+.aura-bloom i:nth-child(4) {
+  top: 26%;
+  left: 32%;
+  width: 36vmax;
+  color: rgb(var(--aura-1, 109, 92, 255));
+  opacity: 0.42;
+  animation: aura-drift-b 31s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes aura-drift-a {
+  to {
+    transform: translate(20vw, 14vh) scale(1.16);
+  }
+}
+
+@keyframes aura-drift-b {
+  to {
+    transform: translate(-18vw, 20vh) scale(0.88);
+  }
+}
+
+@keyframes aura-drift-c {
+  to {
+    transform: translate(12vw, -16vh) scale(1.12);
+  }
+}
+
+:root[data-kind='light'] .aura-bloom i {
+  opacity: 1;
+}
+
+/* Заголовок окна: логотип и версия слева, название раздела не нужно, его показывает капсула. */
+
+:root[data-ui='aura']:not([data-mobile]) {
+  /* Заголовок окна вмещает капсулу любого размера. */
+  --titlebar: calc(12px + 54px * var(--dock-scale, 1));
+}
+
+:root[data-ui='aura']:not([data-mobile]) .titlebar {
+  grid-template-columns: 1fr auto;
+  padding-left: 22px;
+}
+
+:root[data-ui='aura']:not([data-mobile]) .titlebar-title {
+  display: none;
+}
+
+:root[data-ui='aura'] .titlebar-brand > span {
+  font-family: var(--aura-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/*
+ * Капсула разделов: всегда одной ширины, только значки с подсказкой. Открытый раздел отмечает подсветка,
+ * которая переезжает между кнопками (useSlidingLight). Раньше раскрывалась подпись: ширина капсулы менялась,
+ * капсула по центру переезжала вся, и переход дёргался. Размер меняет правый щелчок (--dock-scale).
+ */
+.aura-dock {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  z-index: 30;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  height: 54px;
+  padding: 4px;
+  border-radius: 27px;
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft),
+    var(--aura-shadow);
+  backdrop-filter: var(--aura-blur);
+  transform: translateX(-50%);
+  zoom: var(--dock-scale, 1);
+  app-region: no-drag;
+  animation: aura-dock-in var(--slow) var(--ease);
+}
+
+@keyframes aura-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.96);
+  }
+}
+
+.aura-dock .rail-btn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 23px;
+  color: var(--text-2);
+  transition:
+    color var(--normal) var(--ease),
+    transform var(--fast);
+}
+
+@media (hover: hover) {
+  .aura-dock .rail-btn:hover {
+    background: transparent;
+    color: var(--text);
+  }
+}
+
+.aura-dock .rail-btn.is-active {
+  color: var(--text);
+}
+
+.aura-dock .rail-btn > svg {
+  width: 21px;
+  height: 21px;
+}
+
+.aura-dock .avatar {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+/* Подсветка открытого раздела: пружинит на месте, а не мигает. Ширину и сдвиг ставит useSlidingLight. */
+.dock-light {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--aura-glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    0 8px 22px -8px rgba(var(--aura-1, 109, 92, 255), 0.8);
+  pointer-events: none;
+  transition:
+    transform var(--slow) var(--spring),
+    width var(--slow) var(--spring),
+    opacity var(--fast);
+}
+
+.aura-dock .rail-badge {
+  top: 2px;
+  right: 2px;
+}
+
+.aura-dock-gap {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 5px;
+  background: var(--line-strong);
+}
+
+/*
+ * При смене страницы капсула не участвует в общем переходе: иначе старый и новый её снимки
+ * проявлялись друг через друга. Она остаётся живой, и подсветка просто переезжает.
+ */
+:root[data-ui='aura'] .aura-dock {
+  view-transition-name: aura-dock;
+}
+
+::view-transition-group(aura-dock),
+::view-transition-new(aura-dock) {
+  animation: none;
+}
+
+::view-transition-old(aura-dock) {
+  display: none;
+}
+
+/* Смена темы или интерфейса волной: капсула меняется вместе со всем окном. */
+:root.theme-reveal[data-ui='aura'] .aura-dock {
+  view-transition-name: none;
+}
+
+/* Страницы лежат прямо на небе, без панели и без отступа под узкую панель слева. */
+
+:root[data-ui='aura']:not([data-mobile]) .page {
+  padding: 18px 44px 48px;
+}
+
+:root[data-ui='aura'] h1,
+:root[data-ui='aura'] .settings-title {
+  font-family: var(--aura-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+:root[data-ui='aura'] .section-head h2 {
+  font-family: var(--aura-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+:root[data-ui='aura'] .section-head h2 > svg {
+  display: none;
+}
+
+/* Кнопки и вкладки как камешки стекла: скруглённые до конца. */
+:root[data-ui='aura'] .btn {
+  border-radius: 18px;
+}
+
+:root[data-ui='aura'] .btn:not(.btn-primary):not(.btn-light):not(.btn-danger) {
+  border-color: transparent;
+  background: var(--aura-glass);
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft);
+}
+
+:root[data-ui='aura'] .btn:not(.btn-primary):not(.btn-light):not(.btn-danger):hover:not(:disabled) {
+  background: var(--aura-glass-strong);
+}
+
+:root[data-ui='aura'] .tabs {
+  border-radius: 22px;
+}
+
+:root[data-ui='aura'] .tabs button {
+  border-radius: 17px;
+}
+
+/* На телефоне размеры вкладок свои: четыре вкладки медиатеки должны помещаться на 360 px. */
+:root[data-ui='aura']:not([data-mobile]) .tabs button {
+  height: 34px;
+  padding: 0 16px;
+}
+
+:root[data-ui='aura'] .tabs button.is-active {
+  background: var(--text);
+  color: var(--bg);
+}
+
+:root[data-ui='aura'] .tabs button.is-active small {
+  color: inherit;
+  opacity: 0.6;
+}
+
+:root[data-ui='aura']:not([data-mobile]) .home-tabs {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 6px;
+}
+
+/* Обложки карточек мягко приподняты над небом. */
+:root[data-ui='aura'] .card-cover {
+  border-radius: 18px;
+  box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.7);
+}
+
+:root[data-ui='aura'][data-kind='light'] .card-cover {
+  box-shadow: 0 16px 30px -18px rgba(40, 30, 90, 0.4);
+}
+
+@media (hover: hover) {
+  :root[data-ui='aura'] .card-button:hover .card-cover {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+:root[data-ui='aura'] .settings-card {
+  border-radius: 20px;
+}
+
+:root[data-ui='aura'] .search-bar {
+  border-radius: 28px;
+  backdrop-filter: var(--aura-blur);
+}
+
+:root[data-ui='aura'] .search-bar:focus-within {
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px rgba(var(--aura-1, 109, 92, 255), 0.8),
+    0 0 0 4px rgba(var(--aura-1, 109, 92, 255), 0.18);
+}
+
+/* Шапки плейлиста, коллекции и исполнителя: обложка светится своим цветом, как плеер. */
+:root[data-ui='aura'] .collection-cover,
+:root[data-ui='aura'] .player-cover {
+  border-radius: 24px;
+  box-shadow:
+    0 40px 90px -34px rgba(var(--aura-1, 109, 92, 255), 0.85),
+    0 24px 50px -20px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-ui='aura']:not([data-mobile]) .collection-cover {
+  width: clamp(170px, 20vw, 260px);
+  height: clamp(170px, 20vw, 260px);
+}
+
+:root[data-ui='aura']:not([data-mobile]) .collection-head {
+  align-items: center;
+  gap: 34px;
+  margin: 8px 0 34px;
+}
+
+:root[data-ui='aura']:not([data-mobile]) .collection-text h1 {
+  font-size: clamp(30px, 4.2vw, 54px);
+  line-height: 1.08;
+}
+
+:root[data-ui='aura']:not([data-mobile]) .player-heading h1 {
+  font-size: clamp(28px, 3.6vw, 48px);
+  line-height: 1.08;
+}
+
+:root[data-ui='aura'] .transport-card {
+  border-radius: 28px;
+}
+
+/*
+ * Плеер островом снизу: обложка размыта внутри стекла, а под островом свечение её цвета.
+ * Стекло острова плотнее остального: под ним прокручиваются яркие карточки, а название трека должно читаться.
+ */
+:root[data-ui='aura'] .mini {
+  --aura-glass: rgba(14, 12, 22, 0.56);
+}
+
+:root[data-ui='aura'][data-kind='light'] .mini {
+  --aura-glass: rgba(255, 255, 255, 0.68);
+}
+
+:root[data-ui='aura']:not([data-mobile]) .mini {
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft),
+    0 34px 70px -26px rgba(var(--aura-1, 109, 92, 255), 0.6),
+    var(--aura-shadow);
+  backdrop-filter: var(--aura-blur);
+}
+
+:root[data-ui='aura'] .mini-backdrop .cover {
+  opacity: 0.34;
+}
+
+:root[data-ui='aura'][data-kind='light'] .mini-backdrop .cover {
+  opacity: 0.3;
+}
+
+:root[data-ui='aura'] .mini-track .cover {
+  border-radius: 14px;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-ui='aura'] .mini .play-btn,
+:root[data-ui='aura'] .transport .play-btn {
+  box-shadow: 0 10px 26px -8px rgba(var(--aura-2, 255, 95, 162), 0.85);
+}
+
+/* Главная: «Ваш микс» на орбите обложек */
+
+.aura-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: -6px 0 34px;
+  text-align: center;
+}
+
+/*
+ * Сцена в одном трёхмерном пространстве с заголовком: обложки спереди закрывают буквы, сзади уходят за них.
+ * Центр орбиты совпадает с заголовком; снизу запас под передние обложки, они проходят ниже и крупнее.
+ */
+.aura-stage {
+  --moon: clamp(70px, 7.6vw, 112px);
+  --r: clamp(210px, 30vw, 380px);
+  --tilt: -18deg;
+  --lift: 46px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(320px, 48vh, 440px);
+  padding-bottom: calc(var(--lift) * 2);
+  perspective: 1800px;
+  transform-style: preserve-3d;
+}
+
+.aura-stage h1 {
+  position: relative;
+  font-size: clamp(48px, 7.4vw, 108px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  white-space: nowrap;
+  transform: translateZ(0);
+  /* Блик цветов неба медленно проходит по буквам туда и обратно. */
+  background: linear-gradient(
+      100deg,
+      var(--text) 40%,
+      rgb(var(--aura-1, 109, 92, 255)) 46%,
+      rgb(var(--aura-2, 255, 95, 162)) 54%,
+      var(--text) 60%
+    )
+    0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aura-sheen 8s ease-in-out infinite alternate;
+}
+
+@keyframes aura-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* На светлом фоне пастельный блик съедал бы буквы: заголовок просто цвета текста. */
+:root[data-kind='light'] .aura-stage h1 {
+  background: none;
+  color: var(--text);
+  animation: none;
+}
+
+.aura-orbit {
+  position: absolute;
+  top: calc(50% - var(--lift));
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+/* Без анимаций обложки стоят на своих местах по кругу: та же формула, что в кадрах ниже. */
+.aura-moon {
+  --a: calc(var(--i) * 360deg / var(--n));
+  position: absolute;
+  top: calc(var(--moon) / -2);
+  left: calc(var(--moon) / -2);
+  width: var(--moon);
+  height: var(--moon);
+  /* Доля от размера: у маленьких обложек на телефоне скругление в пикселях делало их кругами. */
+  border-radius: 20%;
+  transform: rotateX(var(--tilt)) rotateY(var(--a)) translateZ(var(--r)) rotateY(calc(-1 * var(--a)))
+    rotateX(calc(-1 * var(--tilt)));
+  animation: aura-orbit 64s linear infinite;
+  animation-delay: calc(var(--i) * -64s / var(--n));
+  will-change: transform, opacity;
+}
+
+.aura-moon .cover {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* Блик стекла на обложке. */
+.aura-moon::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), transparent 42%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  content: '';
+}
+
+/* Спереди (0°) обложка яркая, сзади (180°) бледнее: так видна глубина. */
+@keyframes aura-orbit {
+  0% {
+    transform: rotateX(var(--tilt)) rotateY(0deg) translateZ(var(--r)) rotateY(0deg) rotateX(calc(-1 * var(--tilt)));
+    opacity: 1;
+  }
+  50% {
+    transform: rotateX(var(--tilt)) rotateY(180deg) translateZ(var(--r)) rotateY(-180deg) rotateX(calc(-1 * var(--tilt)));
+    opacity: 0.34;
+  }
+  100% {
+    transform: rotateX(var(--tilt)) rotateY(360deg) translateZ(var(--r)) rotateY(-360deg) rotateX(calc(-1 * var(--tilt)));
+    opacity: 1;
+  }
+}
+
+.aura-hero-meta {
+  max-width: 520px;
+  margin-top: -18px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aura-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.aura-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 28px 0 24px;
+  border-radius: 26px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 16px 40px -12px rgba(var(--aura-1, 109, 92, 255), 0.9);
+  transition: transform var(--normal) var(--spring);
+}
+
+/* Пока играет микс, от кнопки расходятся волны цвета неба. */
+.aura-hero.is-playing .aura-play {
+  animation: aura-ripple 2.2s ease-out infinite;
+}
+
+@keyframes aura-ripple {
+  from {
+    box-shadow:
+      0 16px 40px -12px rgba(var(--aura-1, 109, 92, 255), 0.9),
+      0 0 0 0 rgba(var(--aura-1, 109, 92, 255), 0.5);
+  }
+  to {
+    box-shadow:
+      0 16px 40px -12px rgba(var(--aura-1, 109, 92, 255), 0.9),
+      0 0 0 18px rgba(var(--aura-1, 109, 92, 255), 0);
+  }
+}
+
+.aura-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  backdrop-filter: var(--aura-blur);
+  transition:
+    background var(--fast),
+    transform var(--normal) var(--spring);
+}
+
+@media (hover: hover) {
+  .aura-play:hover:not(:disabled),
+  .aura-chip:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .aura-chip:hover:not(:disabled) {
+    background: var(--aura-glass-strong);
+  }
+}
+
+.aura-play:active:not(:disabled),
+.aura-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/*
+ * Телефон: те же нижние вкладки, мини-плеер и шторка «Ещё», что в Original, меняется только вид.
+ * Вкладки и плеер становятся стеклянными островами над небом; пульса на басах нет, небо только плывёт.
+ */
+
+:root[data-ui='aura'][data-mobile] .rail {
+  width: auto;
+  height: var(--tabbar);
+  margin: 0 10px calc(var(--safe-bottom) + 8px);
+  padding: 4px;
+  border-top: 0;
+  border-radius: 24px;
+  background: var(--aura-glass);
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft),
+    var(--aura-shadow);
+  backdrop-filter: var(--aura-blur);
+}
+
+:root[data-ui='aura'][data-mobile] .rail-btn {
+  height: 50px;
+  border-radius: 20px;
+}
+
+:root[data-ui='aura'][data-mobile] .rail-btn.is-active {
+  background: var(--aura-glass-strong);
+}
+
+:root[data-ui='aura'][data-mobile] .mini {
+  right: 10px;
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + 16px);
+  left: 10px;
+  border-width: 0;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 var(--aura-edge),
+    inset 0 0 0 1px var(--aura-edge-soft),
+    0 24px 50px -20px rgba(var(--aura-1, 109, 92, 255), 0.55);
+  backdrop-filter: var(--aura-blur);
+}
+
+:root[data-ui='aura'][data-mobile] .has-mini .page {
+  padding-bottom: 92px;
+}
+
+/* Узкий экран: орбита шире заголовка, обложки мельче, иначе они закрывали буквы. */
+:root[data-ui='aura'][data-mobile] .aura-stage {
+  --moon: 46px;
+  --r: 39vw;
+  --tilt: -22deg;
+  --lift: 24px;
+  height: 224px;
+}
+
+:root[data-ui='aura'][data-mobile] .aura-stage h1 {
+  font-size: min(38px, 10.4vw);
+  /* Блик на телефоне не бежит: перерисовка букв каждый кадр там заметно дороже. */
+  animation: none;
+  background-position: 50% 0;
+}
+
+:root[data-ui='aura'][data-mobile] .aura-hero {
+  margin: 0 0 22px;
+}
+
+:root[data-ui='aura'][data-mobile] .aura-hero-meta {
+  padding: 0 8px;
+}
+
+:root[data-ui='aura'][data-mobile] .collection-text h1 {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+:root[data-ui='aura'][data-mobile] .player-heading h1 {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+/* Схема в настройках: небо, капсула сверху, слово с обложками и остров снизу. Цвета запасные, Aura может быть ещё не включена. */
+.ui-preview.is-aura {
+  display: block;
+  padding: 0;
+  background: var(--bg);
+}
+
+.up-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 70% at 18% 20%, rgba(var(--aura-1, 109, 92, 255), 0.55), transparent),
+    radial-gradient(55% 65% at 88% 30%, rgba(var(--aura-2, 255, 95, 162), 0.45), transparent),
+    radial-gradient(70% 60% at 50% 110%, rgba(var(--aura-3, 46, 197, 211), 0.45), transparent);
+}
+
+.up-dock {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 46%;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transform: translateX(-50%);
+}
+
+.up-word {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 40%;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--text);
+  transform: translate(-50%, -50%);
+}
+
+.up-moons i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--text-2);
+  opacity: 0.8;
+}
+
+.up-moons i:nth-child(1) {
+  top: 54%;
+  left: 24%;
+}
+
+.up-moons i:nth-child(2) {
+  top: 22%;
+  left: 60%;
+  width: 10px;
+  height: 10px;
+  opacity: 0.45;
+}
+
+.up-moons i:nth-child(3) {
+  top: 52%;
+  left: 70%;
+  width: 16px;
+  height: 16px;
+}
+
+.up-island {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  width: 68%;
+  height: 13px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  transform: translateX(-50%);
+}

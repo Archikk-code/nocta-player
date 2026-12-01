@@ -1,0 +1,429 @@
+import {
+  Check,
+  CircleAlert,
+  Cloud,
+  FolderOpen,
+  Minus,
+  Monitor,
+  Moon,
+  Sparkles,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  X
+} from 'lucide-react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import type { SetupInfo, SetupOptions, SetupProgress } from '../../../shared/setup'
+import { resolveTheme, themeKind, type CustomTheme, type ThemeId } from '../../../shared/themes'
+import { Logo } from '../components/Logo'
+import { animateChange, animateThemeChange } from '../lib/transitions'
+
+type Step = 'welcome' | 'theme' | 'options' | 'install' | 'done'
+
+const STEPS: [Step, string][] = [
+  ['welcome', 'Знакомство'],
+  ['theme', 'Оформление'],
+  ['options', 'Параметры'],
+  ['install', 'Установка'],
+  ['done', 'Готово']
+]
+
+const THEME_CHOICES: [ThemeId, string, typeof Sun][] = [
+  ['light', 'Светлая', Sun],
+  ['dark', 'Тёмная', Moon],
+  ['system', 'Как в системе', Monitor]
+]
+
+const FEATURES: [ReactNode, string, string][] = [
+  [<Cloud size={18} key="c" />, 'Вся музыка в одном месте', 'SoundCloud, Spotify, Deezer и ваши файлы'],
+  [<Sparkles size={18} key="s" />, 'Подборки под ваш вкус', 'Микс учится на том, что вы слушаете и пропускаете'],
+  [<SlidersHorizontal size={18} key="e" />, 'Звук как вам нравится', 'Эквалайзер, кроссфейд и тексты песен, без рекламы']
+]
+
+function applyAttributes(theme: ThemeId, systemDark: boolean, custom?: CustomTheme): void {
+  const resolved = resolveTheme(theme, systemDark)
+  const kind = themeKind(resolved, custom)
+  // Свою тему установщик не рисует: берёт только её вид, светлый или тёмный.
+  document.documentElement.dataset.theme = resolved === 'custom' ? kind : resolved
+  document.documentElement.dataset.kind = kind
+}
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1).replace('.', ',')} ГБ`
+  return `${Math.round(bytes / 1e6)} МБ`
+}
+
+function WindowButtons() {
+  return (
+    <div className="setup-window">
+      <button type="button" aria-label="Свернуть" onClick={() => window.noctaSetup.minimize()}>
+        <Minus size={15} />
+      </button>
+      <button type="button" className="is-close" aria-label="Закрыть" onClick={() => window.noctaSetup.close()}>
+        <X size={15} />
+      </button>
+    </div>
+  )
+}
+
+function Option({
+  checked,
+  title,
+  hint,
+  onChange
+}: {
+  checked: boolean
+  title: string
+  hint?: string
+  onChange(value: boolean): void
+}) {
+  return (
+    <button type="button" className="setup-option" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}>
+      <span>
+        <strong>{title}</strong>
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className={`toggle ${checked ? 'is-on' : ''}`} aria-hidden="true">
+        <span />
+      </span>
+    </button>
+  )
+}
+
+export function Setup() {
+  const [info, setInfo] = useState<SetupInfo | null>(null)
+
+  useEffect(() => {
+    window.noctaSetup.info().then((data) => {
+      applyAttributes(data.theme, data.systemDark, data.customTheme)
+      setInfo(data)
+    })
+  }, [])
+
+  if (!info) return null
+  return info.mode === 'uninstall' ? <Uninstall /> : <Install info={info} />
+}
+
+function Install({ info }: { info: SetupInfo }) {
+  const [step, setStep] = useState<Step>('welcome')
+  const [options, setOptions] = useState<SetupOptions>({
+    dir: info.defaultDir,
+    desktop: true,
+    startMenu: true,
+    // При обновлении автозапуск остаётся таким, каким его выбрали в программе.
+    startOnBoot: info.startOnBoot
+  })
+  // Тема из настроек программы: пока человек не нажал на карточку, установщик её не трогает.
+  const [theme, setTheme] = useState<ThemeId>(info.theme)
+  const [progress, setProgress] = useState<SetupProgress | null>(null)
+  const [error, setError] = useState('')
+  const [launch, setLaunch] = useState(true)
+
+  useEffect(() => window.noctaSetup.onProgress(setProgress), [])
+
+  const go = (next: Step) => animateChange(() => setStep(next))
+  const set = (patch: Partial<SetupOptions>) => setOptions((o) => ({ ...o, ...patch }))
+
+  const pickTheme = (next: ThemeId, e: MouseEvent) => {
+    animateThemeChange(
+      () => {
+        applyAttributes(next, info.systemDark)
+        setTheme(next)
+      },
+      { x: e.clientX, y: e.clientY }
+    )
+    void window.noctaSetup.setTheme(next)
+  }
+
+  const startInstall = async () => {
+    go('install')
+    setError('')
+    setProgress(null)
+    try {
+      await window.noctaSetup.install(options)
+      go('done')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const dark = themeKind(resolveTheme(theme, info.systemDark), info.customTheme) === 'dark'
+  const keepsOwnTheme = !THEME_CHOICES.some(([id]) => id === theme)
+  const index = STEPS.findIndex(([id]) => id === step)
+  const percent = progress?.phase === 'finish' ? 100 : progress ? Math.round((progress.done / progress.total) * 100) : 0
+  const enoughSpace = info.freeBytes === null || info.freeBytes > info.sizeBytes
+  const updating = info.existingVersion && options.dir === info.defaultDir
+
+  return (
+    <div className="setup">
+      <aside className="setup-side">
+        <div className="setup-brand">
+          <Logo size={22} />
+          <strong>Nocta</strong>
+        </div>
+        <ol className="setup-steps">
+          {STEPS.map(([id, label], i) => (
+            <li key={id} className={i === index ? 'is-current' : i < index ? 'is-done' : ''}>
+              <span className="setup-dot">{i < index && <Check size={11} strokeWidth={3.4} />}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <small className="setup-version">Версия {info.version}</small>
+      </aside>
+
+      <main className="setup-main">
+        <header className="setup-top">
+          <button
+            type="button"
+            className="setup-theme"
+            aria-label={dark ? 'Светлая тема' : 'Тёмная тема'}
+            title={dark ? 'Светлая тема' : 'Тёмная тема'}
+            onClick={(e) => pickTheme(dark ? 'light' : 'dark', e)}
+          >
+            {dark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+          <WindowButtons />
+        </header>
+
+        <section className="setup-pane" key={step}>
+          {step === 'welcome' && (
+            <>
+              <div className="setup-hero">
+                <div className="setup-logo">
+                  <Logo size={44} />
+                </div>
+                <h1>Добро пожаловать в Nocta</h1>
+                <p>Музыкальный плеер без рекламы. Установка займёт меньше минуты.</p>
+              </div>
+              <ul className="setup-features">
+                {FEATURES.map(([icon, title, text]) => (
+                  <li key={title}>
+                    <span>{icon}</span>
+                    <div>
+                      <strong>{title}</strong>
+                      <small>{text}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {step === 'theme' && (
+            <>
+              <h1>Выберите оформление</h1>
+              <p>
+                {keepsOwnTheme
+                  ? 'В программе уже выбрана другая тема. Она останется, если здесь ничего не нажимать.'
+                  : 'Позже можно поменять в настройках. Там есть ещё 8 тем и своя.'}
+              </p>
+              <div className="setup-themes" role="radiogroup" aria-label="Оформление">
+                {THEME_CHOICES.map(([id, label, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === id}
+                    className={`setup-theme-card theme-${id} ${theme === id ? 'is-active' : ''}`}
+                    onClick={(e) => pickTheme(id, e)}
+                  >
+                    <span className="setup-preview">
+                      <i />
+                      <b />
+                      <em />
+                    </span>
+                    <span className="setup-theme-label">
+                      <Icon size={15} />
+                      {label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 'options' && (
+            <>
+              <h1>Куда установить</h1>
+              <p>
+                {updating
+                  ? `Версия ${info.existingVersion} будет обновлена, плейлисты и настройки останутся.`
+                  : `Понадобится ${formatSize(info.sizeBytes)}${info.freeBytes ? `, свободно ${formatSize(info.freeBytes)}` : ''}.`}
+              </p>
+              <div className="setup-path">
+                <span title={options.dir}>{options.dir}</span>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    const dir = await window.noctaSetup.chooseDir(options.dir)
+                    if (dir) set({ dir })
+                  }}
+                >
+                  <FolderOpen size={15} />
+                  Изменить
+                </button>
+              </div>
+              <div className="setup-options">
+                <Option checked={options.desktop} title="Ярлык на рабочем столе" onChange={(desktop) => set({ desktop })} />
+                <Option checked={options.startMenu} title="Ярлык в меню «Пуск»" onChange={(startMenu) => set({ startMenu })} />
+                <Option
+                  checked={options.startOnBoot}
+                  title="Запускать вместе с Windows"
+                  onChange={(startOnBoot) => set({ startOnBoot })}
+                />
+              </div>
+              {info.legacyInstalled && <p className="setup-note">Прошлая версия будет удалена, данные сохранятся.</p>}
+              {!enoughSpace && <p className="setup-error">На диске недостаточно места.</p>}
+            </>
+          )}
+
+          {step === 'install' && (
+            <div className="setup-center">
+              <h1>{error ? 'Установка остановилась' : 'Устанавливаем Nocta'}</h1>
+              {error ? (
+                <p className="setup-error" role="alert">
+                  <CircleAlert size={16} />
+                  {error}
+                </p>
+              ) : (
+                <>
+                  <div
+                    className="setup-progress"
+                    role="progressbar"
+                    aria-valuenow={percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <i style={{ transform: `scaleX(${percent / 100})` }} />
+                  </div>
+                  <small className="setup-file">{progress?.file ?? 'Подготовка…'}</small>
+                </>
+              )}
+            </div>
+          )}
+
+          {step === 'done' && (
+            <div className="setup-center">
+              <div className="setup-check">
+                <Check size={34} strokeWidth={2.6} />
+              </div>
+              <h1>Nocta установлена</h1>
+              <p>Приятного прослушивания.</p>
+              <div className="setup-options setup-options-narrow">
+                <Option checked={launch} title="Запустить Nocta" onChange={setLaunch} />
+              </div>
+            </div>
+          )}
+        </section>
+
+        <footer className="setup-actions">
+          <span />
+          {(step === 'theme' || step === 'options') && (
+            <button type="button" className="btn" onClick={() => go(step === 'theme' ? 'welcome' : 'theme')}>
+              Назад
+            </button>
+          )}
+          {step === 'welcome' && (
+            <button type="button" className="btn btn-primary" onClick={() => go('theme')}>
+              Продолжить
+            </button>
+          )}
+          {step === 'theme' && (
+            <button type="button" className="btn btn-primary" onClick={() => go('options')}>
+              Продолжить
+            </button>
+          )}
+          {step === 'options' && (
+            <button type="button" className="btn btn-primary" disabled={!enoughSpace} onClick={startInstall}>
+              {updating ? 'Обновить' : 'Установить'}
+            </button>
+          )}
+          {step === 'install' && error && (
+            <>
+              <button type="button" className="btn" onClick={() => go('options')}>
+                Назад
+              </button>
+              <button type="button" className="btn btn-primary" onClick={startInstall}>
+                Повторить
+              </button>
+            </>
+          )}
+          {step === 'done' && (
+            <button type="button" className="btn btn-primary" onClick={() => window.noctaSetup.finish(launch)}>
+              Готово
+            </button>
+          )}
+        </footer>
+      </main>
+    </div>
+  )
+}
+
+function Uninstall() {
+  const [removeData, setRemoveData] = useState(false)
+  const [state, setState] = useState<'ask' | 'busy' | 'done'>('ask')
+  const [error, setError] = useState('')
+
+  const run = async () => {
+    setState('busy')
+    setError('')
+    try {
+      await window.noctaSetup.uninstall(removeData)
+      setState('done')
+    } catch (e) {
+      setError((e as Error).message)
+      setState('ask')
+    }
+  }
+
+  return (
+    <div className="setup setup-solo">
+      <header className="setup-top">
+        <span />
+        <WindowButtons />
+      </header>
+      <section className="setup-pane setup-center">
+        <div className="setup-logo">
+          {state === 'done' ? <Check size={36} strokeWidth={2.6} /> : <Trash2 size={32} />}
+        </div>
+        <h1>{state === 'done' ? 'Nocta удалена' : 'Удалить Nocta?'}</h1>
+        <p>{state === 'done' ? 'Файлы программы будут стёрты через пару секунд.' : 'Программа и ярлыки будут удалены с компьютера.'}</p>
+        {state !== 'done' && (
+          <div className="setup-options setup-options-narrow">
+            <Option
+              checked={removeData}
+              title="Удалить и мои данные"
+              hint="Плейлисты, любимое и настройки"
+              onChange={setRemoveData}
+            />
+          </div>
+        )}
+        {error && (
+          <p className="setup-error" role="alert">
+            <CircleAlert size={16} />
+            {error}
+          </p>
+        )}
+      </section>
+      <footer className="setup-actions">
+        <span />
+        {state === 'done' ? (
+          <button type="button" className="btn btn-primary" onClick={() => window.noctaSetup.finish(false)}>
+            Закрыть
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn" disabled={state === 'busy'} onClick={() => window.noctaSetup.close()}>
+              Отмена
+            </button>
+            <button type="button" className="btn btn-danger" disabled={state === 'busy'} onClick={run}>
+              {state === 'busy' ? 'Удаляем…' : 'Удалить'}
+            </button>
+          </>
+        )}
+      </footer>
+    </div>
+  )
+}

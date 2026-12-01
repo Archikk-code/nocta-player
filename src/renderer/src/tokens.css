@@ -1,0 +1,356 @@
+:root {
+  --bg: #08080a;
+  --bg-raised: #131316;
+  --bg-overlay: rgba(19, 19, 22, 0.86);
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-strong: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #f5f5f7;
+  --text-2: #a8a8b3;
+  --text-3: #8b8b96;
+  --danger: #f87171;
+  --warn-bg: rgba(251, 191, 36, 0.14);
+  --warn: #fbbf24;
+  --accent: #ffffff;
+  --accent-rgb: 255, 255, 255;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --radius-s: 8px;
+  --radius: 12px;
+  --radius-l: 18px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Мягкая демпфированная пружина без резкого перелёта и дребезга. */
+  --spring: linear(
+    0, 0.012, 0.048 2.5%, 0.175, 0.345 7.5%, 0.665 14%, 0.875 20.5%, 0.985 27.5%, 1.028 34%, 1.035 39%,
+    1.024 46%, 1.008 55%, 0.999 66%, 1
+  );
+  --fast: 170ms;
+  --normal: 280ms;
+  --slow: 440ms;
+  --titlebar: 38px;
+  --rail: 72px;
+  color-scheme: dark;
+}
+
+:root[data-motion='fast'] {
+  --fast: 90ms;
+  --normal: 150ms;
+  --slow: 240ms;
+}
+
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* Только по выбору человека: иначе выключенные в Windows анимации гасили бы настройку Nocta. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-motion='system'] *,
+  :root[data-motion='system'] *::before,
+  :root[data-motion='system'] *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-theme='amoled'] {
+  --bg: #000000;
+  --bg-raised: #0e0e10;
+  --bg-overlay: rgba(14, 14, 16, 0.9);
+}
+
+:root[data-theme='graphite'] {
+  --bg: #1b1c20;
+  --bg-raised: #26272c;
+  --bg-overlay: rgba(38, 39, 44, 0.9);
+  --text-2: #b4b4bd;
+  --text-3: #9a9aa4;
+}
+
+:root[data-theme='midnight'] {
+  --bg: #0a0f1f;
+  --bg-raised: #141b30;
+  --bg-overlay: rgba(20, 27, 48, 0.88);
+  --text: #eef2ff;
+  --text-2: #aab3cc;
+  --text-3: #8d96b0;
+}
+
+:root[data-theme='forest'] {
+  --bg: #0a1410;
+  --bg-raised: #13211a;
+  --bg-overlay: rgba(19, 33, 26, 0.88);
+  --text: #ecf7f0;
+  --text-2: #a6bcae;
+  --text-3: #8aa193;
+}
+
+:root[data-theme='wine'] {
+  --bg: #160a10;
+  --bg-raised: #26121b;
+  --bg-overlay: rgba(38, 18, 27, 0.88);
+  --text: #fbeff4;
+  --text-2: #c4a9b5;
+  --text-3: #a88d9a;
+}
+
+:root[data-kind='light'] {
+  --bg: #f5f5f6;
+  --bg-raised: #ffffff;
+  --bg-overlay: rgba(255, 255, 255, 0.88);
+  --hover: rgba(0, 0, 0, 0.05);
+  --hover-strong: rgba(0, 0, 0, 0.09);
+  --line: rgba(0, 0, 0, 0.08);
+  --line-strong: rgba(0, 0, 0, 0.17);
+  --text: #121216;
+  --text-2: #55555f;
+  --text-3: #6a6a75;
+  --danger: #c81e1e;
+  --warn-bg: rgba(180, 120, 0, 0.14);
+  --warn: #8a5a00;
+  --scrim: rgba(0, 0, 0, 0.32);
+  --shadow: rgba(0, 0, 0, 0.16);
+  color-scheme: light;
+}
+
+:root[data-theme='sand'] {
+  --bg: #f5f0e6;
+  --bg-raised: #fffaf1;
+  --bg-overlay: rgba(255, 250, 241, 0.9);
+  --text: #2a2418;
+  --text-2: #5f5644;
+  --text-3: #736956;
+}
+
+:root[data-theme='sky'] {
+  --bg: #eaf1fb;
+  --bg-raised: #ffffff;
+  --text: #101a2e;
+  --text-2: #4b5870;
+  --text-3: #5f6c85;
+}
+
+:root[data-theme='rose'] {
+  --bg: #faeef1;
+  --bg-raised: #ffffff;
+  --text: #2c1319;
+  --text-2: #6c4b54;
+  --text-3: #805e67;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/*
+ * overflow: clip, а не hidden: элемент с hidden всё равно можно прокрутить из кода.
+ * scrollIntoView и возврат фокуса после Alt+Tab сдвигали окно и уносили заголовок за край.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: clip;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Onest Variable', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition:
+    background var(--normal) var(--ease),
+    color var(--normal) var(--ease);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+pre {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent-rgb));
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.toggle {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 25px;
+  border-radius: 13px;
+  background: var(--hover-strong);
+  transition: background var(--normal) var(--ease);
+}
+
+.toggle span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--text-2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition:
+    transform var(--normal) var(--spring),
+    background var(--fast);
+}
+
+.toggle.is-on {
+  background: rgb(var(--accent-rgb));
+}
+
+.toggle.is-on span {
+  transform: translateX(17px);
+  background: var(--bg);
+}
+
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    opacity var(--fast),
+    transform var(--normal) var(--spring);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn-primary,
+.btn-light {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-light:hover:not(:disabled) {
+  background: var(--text);
+  opacity: 0.88;
+}
+
+.btn-danger {
+  border-color: transparent;
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+/* Смена темы волной: именованные слои тут только мешали бы единой маске. */
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.theme-reveal::view-transition-old(root) {
+  z-index: 1;
+}
+
+.theme-reveal::view-transition-new(root) {
+  z-index: 2;
+}

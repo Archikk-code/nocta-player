@@ -1,0 +1,780 @@
+/*
+ * Nebula: второй интерфейс Nocta. Широкая панель с подписями, содержимое на тёмной панели с вырезом под поиск,
+ * дымка за содержимым, плеер во всю ширину внизу, крупные заголовки.
+ *
+ * Все правила только под :root[data-ui='nebula'], поэтому Original от этого файла не меняется.
+ * Цвета берутся из переменных темы: Nebula работает с любой цветовой темой, включая светлые и свою.
+ * Без :has() и без color-mix() вне @supports: телефонный WebView бывает старым (Chrome 103 в BlueStacks).
+ */
+
+:root[data-ui='nebula'] {
+  /* Рамка вокруг панели и сама панель: панель темнее рамки, на светлых темах наоборот светлее. */
+  --nb-outer: var(--bg-raised);
+  --nb-panel: var(--bg);
+  --nb-radius: 28px;
+  --radius: 14px;
+  --radius-l: 22px;
+}
+
+:root[data-ui='nebula'][data-kind='light'] {
+  --nb-outer: var(--bg);
+  --nb-panel: var(--bg-raised);
+}
+
+:root[data-ui='nebula']:not([data-mobile]) {
+  --rail: 232px;
+}
+
+:root[data-ui='nebula'] .app {
+  background: var(--nb-outer);
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .titlebar {
+  grid-template-columns: 1fr auto;
+}
+
+/* Заголовок окна: логотип и название переехали в панель, название раздела видно по самой странице. */
+:root[data-ui='nebula']:not([data-mobile]) .titlebar-brand > svg,
+:root[data-ui='nebula']:not([data-mobile]) .titlebar-brand > span,
+:root[data-ui='nebula']:not([data-mobile]) .titlebar-brand > small,
+:root[data-ui='nebula']:not([data-mobile]) .titlebar-title {
+  display: none;
+}
+
+/* Панель разделов */
+
+.nebula-rail {
+  align-items: stretch;
+  gap: 18px;
+  padding: 2px 12px 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.nebula-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 6px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.nebula-brand small {
+  align-self: flex-end;
+  margin-bottom: 3px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.nebula-rail .rail-group {
+  gap: 4px;
+}
+
+.nebula-rail .rail-btn {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  color: var(--text-2);
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    color var(--fast),
+    transform var(--fast);
+}
+
+.nebula-rail .rail-btn.is-active {
+  border-color: var(--text);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nebula-rail .rail-label {
+  overflow: hidden;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nebula-rail .rail-badge {
+  position: static;
+  margin-left: auto;
+}
+
+.nebula-more {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.nebula-me {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.nebula-me .rail-btn:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.nebula-me .rail-btn:last-child {
+  justify-content: center;
+  width: 48px;
+  padding: 0;
+}
+
+/* Узкое окно: только значки, как в Original, но все разделы на виду. */
+@media (max-width: 1060px) {
+  :root[data-ui='nebula']:not([data-mobile]) {
+    --rail: 76px;
+  }
+
+  .nebula-rail {
+    padding-inline: 10px;
+  }
+
+  .nebula-brand {
+    justify-content: center;
+    padding: 0 0 6px;
+  }
+
+  .nebula-brand span,
+  .nebula-brand small,
+  .nebula-rail .rail-label {
+    display: none;
+  }
+
+  .nebula-rail .rail-btn,
+  .nebula-me .rail-btn:first-child {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nebula-rail .rail-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+  }
+
+  .nebula-me {
+    flex-direction: column;
+  }
+
+  .nebula-me .rail-btn:last-child {
+    width: 100%;
+  }
+
+  /* Невысокое окно: все разделы и профиль помещаются без прокрутки над нижним плеером. */
+  .nebula-rail {
+    gap: 12px;
+  }
+
+  .nebula-rail .rail-btn {
+    height: 44px;
+  }
+
+  .nebula-more {
+    padding-top: 12px;
+  }
+}
+
+/* Панель с содержимым */
+
+:root[data-ui='nebula']:not([data-mobile]) .stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px 10px 0;
+  overflow: clip;
+  border-radius: var(--nb-radius);
+  background: var(--nb-panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .stage > .content {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .page {
+  padding: 76px 40px 40px;
+}
+
+/* На странице поиска выреза нет: там своё большое поле. */
+:root[data-ui='nebula']:not([data-mobile]) .content[data-route='search'] .page {
+  padding-top: 28px;
+}
+
+:root[data-ui='nebula'] h1 {
+  letter-spacing: -0.035em;
+}
+
+/* Вырез сверху: рамка окна заходит в панель, в ней поле поиска. Углы выреза вогнутые, как у капли. */
+.nb-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  padding: 0 16px 10px;
+  border-radius: 0 0 24px 24px;
+  background: var(--nb-outer);
+  transform: translateX(-50%);
+}
+
+.nb-notch::before,
+.nb-notch::after {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  content: '';
+}
+
+.nb-notch::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 23.5px, var(--nb-outer) 24px);
+}
+
+.nb-notch::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent 23.5px, var(--nb-outer) 24px);
+}
+
+.nb-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, 36vw);
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 14px;
+  text-align: left;
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    color var(--fast);
+}
+
+.nb-search span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-search span.has-query {
+  color: var(--text);
+}
+
+.nb-search kbd {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .nb-search:hover {
+    border-color: var(--line-strong);
+    background: var(--hover-strong);
+    color: var(--text);
+  }
+}
+
+/* Дымка: контуры размыты один раз, анимация только поворачивает их (дёшево, без перерисовки). */
+.nb-smoke {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nb-smoke i {
+  position: absolute;
+  top: -34%;
+  left: 50%;
+  width: 72%;
+  aspect-ratio: 1.25;
+  border: 3px solid rgba(var(--accent-rgb), 0.7);
+  border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%;
+  opacity: 0.5;
+  filter: blur(14px);
+  transform: translateX(-50%) rotate(0deg);
+  animation: nb-turn 46s linear infinite;
+  will-change: transform;
+}
+
+.nb-smoke i:nth-child(2) {
+  top: -22%;
+  width: 52%;
+  border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+  opacity: 0.38;
+  animation-duration: 64s;
+  animation-direction: reverse;
+}
+
+.nb-smoke i:nth-child(3) {
+  top: -48%;
+  width: 92%;
+  border-width: 2px;
+  opacity: 0.28;
+  filter: blur(24px);
+  animation-duration: 90s;
+}
+
+@keyframes nb-turn {
+  to {
+    transform: translateX(-50%) rotate(360deg);
+  }
+}
+
+:root[data-kind='light'] .nb-smoke i {
+  opacity: 0.26;
+}
+
+/* Плеер внизу во всю ширину: полоса времени по верхнему краю, за кнопками размытая обложка. */
+
+:root[data-ui='nebula']:not([data-mobile]) .mini {
+  position: relative;
+  inset: auto;
+  z-index: 2;
+  flex: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: fade var(--normal) var(--ease);
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .has-mini .stage {
+  margin-bottom: 0;
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .has-mini .page {
+  padding-bottom: 40px;
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .mini-body {
+  height: 72px;
+  padding: 0 20px;
+}
+
+.mini-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 34%, #000 66%, transparent 92%);
+  mask-image: linear-gradient(90deg, transparent 8%, #000 34%, #000 66%, transparent 92%);
+}
+
+.mini-backdrop .cover {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+  background: none;
+  opacity: 0.4;
+  filter: blur(36px) saturate(1.3);
+  transform: translate(-50%, -50%);
+}
+
+.mini-backdrop .cover svg {
+  display: none;
+}
+
+:root[data-ui='nebula'][data-kind='light'] .mini-backdrop .cover {
+  opacity: 0.28;
+}
+
+:root[data-ui='nebula'] .mini-track small {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-ui='nebula'] .mini .play-btn {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+/* Любимый трек: сердце красное, как отметка, а не как акцент. */
+:root[data-ui='nebula'] {
+  --nb-like: #ff3b5f;
+}
+
+:root[data-ui='nebula'][data-kind='light'] {
+  --nb-like: #e11d48;
+}
+
+:root[data-ui='nebula'] .icon-btn.is-active .lucide-heart {
+  color: var(--nb-like);
+}
+
+/* Заголовки разделов крупнее и без значков: в Nebula вид держат шрифт и свечение, а не пиктограммы. */
+:root[data-ui='nebula']:not([data-mobile]) .section-head h2 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+:root[data-ui='nebula'] .section-head h2 > svg {
+  display: none;
+}
+
+/*
+ * Шапки плейлиста, коллекции и исполнителя: большая обложка, над названием подпись, название в две строки
+ * крупным шрифтом, под ним строка капсом. Подпись нарисована CSS: она украшение, программа чтения
+ * экрана и так знает, где находится.
+ */
+:root[data-ui='nebula']:not([data-mobile]) .collection-head {
+  align-items: center;
+  gap: 36px;
+  margin: 8px 0 36px;
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .collection-cover {
+  width: clamp(170px, 21vw, 280px);
+  height: clamp(170px, 21vw, 280px);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-ui='nebula'][data-kind='light'] .collection-cover {
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-ui='nebula'] .collection-text::before {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-ui='nebula'] .content[data-route='playlist'] .collection-text::before {
+  content: 'Плейлист';
+}
+
+:root[data-ui='nebula'] .content[data-route='liked'] .collection-text::before {
+  content: 'Из коллекции';
+}
+
+:root[data-ui='nebula'] .content[data-route='collection'] .collection-text::before {
+  content: 'Подборка';
+}
+
+:root[data-ui='nebula'] .content[data-route='artist'] .collection-text::before {
+  content: 'Исполнитель';
+}
+
+:root[data-ui='nebula'] .content[data-route='friend-playlist'] .collection-text::before {
+  content: 'Плейлист друга';
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .collection-text h1 {
+  display: -webkit-box;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: clamp(34px, 5vw, 66px);
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+:root[data-ui='nebula'] .collection-text > p {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .collection-text .collection-actions {
+  margin-top: 22px;
+}
+
+/* Страница плеера: название крупно и слева, как шапка альбома. */
+:root[data-ui='nebula'] .player-heading {
+  text-align: left;
+}
+
+:root[data-ui='nebula'] .player-heading::before {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  content: 'Сейчас играет';
+}
+
+:root[data-ui='nebula']:not([data-mobile]) .player-heading h1 {
+  font-size: clamp(32px, 4.4vw, 60px);
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+:root[data-ui='nebula'] .player-artist {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-ui='nebula'] .player-badges {
+  justify-content: flex-start;
+}
+
+/* Главная: «Ваш микс» поверх светящейся фигуры */
+
+.flow-hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(340px, 56vh, 540px);
+  margin: -24px 0 28px;
+  isolation: isolate;
+}
+
+/*
+ * Дымчатая петля как в примере: форму каждый кадр задаёт SmokeFigure (Nebula.tsx), здесь только вид.
+ * Три слоя одного пути: широкая дымка с лёгкой заливкой, мягкое свечение и тонкая яркая линия.
+ * Маска делает линию неровной по яркости: сверху справа ярче, снизу слева тает, как свет в дыму.
+ */
+.nb-figure {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: min(700px, 100%);
+  aspect-ratio: 1;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  -webkit-mask-image: linear-gradient(200deg, #000 30%, rgba(0, 0, 0, 0.5) 72%, rgba(0, 0, 0, 0.32));
+  mask-image: linear-gradient(200deg, #000 30%, rgba(0, 0, 0, 0.5) 72%, rgba(0, 0, 0, 0.32));
+}
+
+.nb-figure svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nb-figure-haze {
+  filter: blur(26px);
+}
+
+.nb-figure-haze path {
+  fill: rgba(var(--accent-rgb), 0.04);
+  stroke: rgba(var(--accent-rgb), 0.3);
+  stroke-width: 30;
+}
+
+.nb-figure-haze path[data-echo] {
+  fill: none;
+  stroke-width: 16;
+  opacity: 0.6;
+}
+
+.nb-figure-glow {
+  filter: blur(10px);
+}
+
+.nb-figure-glow path {
+  stroke: var(--text);
+  stroke-width: 9;
+  opacity: 0.34;
+}
+
+.nb-figure-glow path[data-echo] {
+  stroke-width: 5;
+  opacity: 0.14;
+}
+
+.nb-figure-line {
+  filter: blur(1.2px);
+}
+
+.nb-figure-line path {
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.nb-figure-line path[data-echo] {
+  stroke-width: 1.3;
+  opacity: 0.26;
+}
+
+/* На светлом фоне тёмная линия читается как тень: делаем её мягче. */
+:root[data-kind='light'] .nb-figure {
+  opacity: 0.55;
+}
+
+.flow-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.flow-center h1 {
+  font-size: clamp(44px, 6vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.flow-play {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 10px 30px var(--shadow);
+  transition: transform var(--normal) var(--spring);
+}
+
+/* Треугольник «Играть» визуально левее центра: сдвиг на пару пикселей. */
+.flow-play:not(.is-pause) svg {
+  margin-left: 3px;
+}
+
+@media (hover: hover) {
+  .flow-play:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+}
+
+.flow-play:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.flow-meta {
+  max-width: 440px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.flow-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: -8px;
+}
+
+.flow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+
+@media (hover: hover) {
+  .flow-link:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+/*
+ * Телефон: те же нижние вкладки, мини-плеер и шторка «Ещё», что в Original, меняется только вид.
+ * Панели с вырезом здесь нет (на узком экране она съела бы место), фон окна сразу цвета панели.
+ */
+
+:root[data-ui='nebula'][data-mobile] .app {
+  background: var(--nb-panel);
+}
+
+:root[data-ui='nebula'][data-mobile] .rail-btn.is-active {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+:root[data-ui='nebula'][data-mobile] .section-head h2 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+:root[data-ui='nebula'][data-mobile] .flow-hero {
+  height: clamp(300px, 50vh, 420px);
+  margin: 0 0 18px;
+}
+
+:root[data-ui='nebula'][data-mobile] .nb-figure {
+  width: min(400px, 100%);
+}
+
+:root[data-ui='nebula'][data-mobile] .flow-center h1 {
+  font-size: 44px;
+}
+
+:root[data-ui='nebula'][data-mobile] .flow-meta {
+  padding: 0 8px;
+}
+
+:root[data-ui='nebula'][data-mobile] .collection-cover {
+  border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-ui='nebula'][data-mobile] .collection-text h1 {
+  font-size: 30px;
+  line-height: 1.05;
+}
+
+:root[data-ui='nebula'][data-mobile] .player-heading h1 {
+  font-size: 28px;
+  line-height: 1.05;
+}

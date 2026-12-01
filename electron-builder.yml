@@ -1,0 +1,46 @@
+appId: com.nocta.player
+productName: Nocta
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.map'
+win:
+  icon: build/icon.ico
+  target:
+    - portable
+# Портативная сборка распаковывается во временную папку и открывает наш установщик:
+# интерфейс свой, а в одном файле лежат и установщик, и сама программа.
+portable:
+  artifactName: Nocta-Setup-${version}.exe
+  splashImage: build/splash.bmp
+  unpackDirName: NoctaSetup
+# Ссылки на профиль nocta://u/…: в Linux попадают в .desktop файла AppImage, в Windows программа регистрирует их сама.
+# Electron fuses: собранный exe нельзя запустить как Node, подключить отладчик Node или подменить app.asar.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+protocols:
+  - name: Nocta
+    schemes:
+      - nocta
+# Linux: один файл AppImage, работает на большинстве дистрибутивов без установки.
+# Свой установщик и автозапуск только для Windows: в Linux-сборке они выключены.
+linux:
+  icon: resources/icon.png
+  executableName: nocta
+  category: Audio
+  synopsis: Музыкальный плеер без рекламы
+  target:
+    - target: AppImage
+      arch:
+        - x64
+appImage:
+  artifactName: Nocta-${version}.AppImage
