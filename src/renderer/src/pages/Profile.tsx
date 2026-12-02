@@ -6,7 +6,7 @@ import { parseLayout, STATUS_MAX, type ProfileBlock } from '../../../shared/frie
 import { ACCENT_PRESETS } from '../../../shared/profileStyle'
 import type { LocalProfile } from '../../../shared/types'
 import { BLOCK_TITLES } from '../components/ProfileBlocks'
-import { IconButton, Toggle } from '../components/ui'
+import { Cover, IconButton, Toggle } from '../components/ui'
 import { MOBILE, ON_THIS_DEVICE } from '../lib/platform'
 import { playable } from '../lib/tracks'
 import { prepareImage } from '../lib/image'
@@ -21,8 +21,26 @@ export type ProfileUser = Pick<LocalProfile, 'nick' | 'name' | 'bio' | 'accent' 
 
 export const displayName = (user: Pick<ProfileUser, 'name' | 'nick'>) => user.name || user.nick || 'Без имени'
 
+function contrastOnHex(hex: string): string | undefined {
+  const m = hex.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (!m) return undefined
+  const raw = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]
+  const r = parseInt(raw.slice(0, 2), 16) / 255
+  const g = parseInt(raw.slice(2, 4), 16) / 255
+  const b = parseInt(raw.slice(4, 6), 16) / 255
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return lum > 0.56 ? '#111114' : '#ffffff'
+}
+
 export function Avatar({ user, size = 44, online }: { user: Pick<ProfileUser, 'name' | 'nick' | 'accent' | 'avatar'>; size?: number; online?: boolean }) {
-  const style: CSSProperties = { width: size, height: size, fontSize: size * 0.42, background: user.accent || undefined }
+  const accent = user.accent || undefined
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    fontSize: size * 0.42,
+    background: accent,
+    color: accent ? contrastOnHex(accent) : undefined
+  }
   return (
     <span className="avatar" style={style}>
       {user.avatar ? <img src={user.avatar} alt="" draggable={false} /> : displayName(user).slice(0, 1).toUpperCase()}
@@ -65,9 +83,7 @@ export function ProfileHero({
         <span className="profile-avatar">
           {user.status && (
             <span className="profile-note-wrap">
-              <span className="profile-note" key={user.status}>
-                {user.status}
-              </span>
+              <span className="profile-note">{user.status}</span>
             </span>
           )}
           <Avatar user={user} size={MOBILE ? 96 : 116} />
@@ -103,6 +119,7 @@ function ImagePicker({ kind, label, className, onPick }: { kind: ImageKind; labe
           setBusy(true)
           try {
             await onPick(kind, await prepareImage(file, kind))
+            toast(kind === 'avatar' ? 'Аватар обновлён' : 'Баннер обновлён')
           } catch (err) {
             toast((err as Error).message, 'error')
           } finally {
@@ -139,27 +156,57 @@ function ProfileEditor({ profile }: { profile: LocalProfile }) {
   const [name, setName] = useState(profile.name)
   const [bio, setBio] = useState(profile.bio)
   const [status, setStatus] = useState(profile.status ?? '')
+  const [accent, setAccent] = useState(profile.accent)
   const [saving, setSaving] = useState(false)
+  const [removingImage, setRemovingImage] = useState<ImageKind | null>(null)
   const [error, setError] = useState('')
 
+  // Синхронизируем черновик при сохранении или получении обновления с другого устройства без пересоздания формы.
+  useEffect(() => {
+    setNick(profile.nick)
+    setName(profile.name)
+    setBio(profile.bio)
+    setStatus(profile.status ?? '')
+  }, [profile.nick, profile.name, profile.bio, profile.status])
+
+  useEffect(() => {
+    setAccent(profile.accent)
+  }, [profile.accent])
+
   const changed = nick !== profile.nick || name !== profile.name || bio !== profile.bio || status !== (profile.status ?? '')
-  const run = async (patch: Partial<LocalProfile>) => {
+  const run = async (patch: Partial<LocalProfile>, notify = false) => {
     setSaving(true)
     setError('')
     try {
       await save(patch)
+      if (notify) toast('Профиль сохранён')
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setSaving(false)
     }
   }
+  const reset = () => {
+    setNick(profile.nick)
+    setName(profile.name)
+    setBio(profile.bio)
+    setStatus(profile.status ?? '')
+    setError('')
+  }
   const pick = (kind: ImageKind, bytes: Uint8Array) => setImage(kind, bytes)
+  const removeImage = async (kind: ImageKind) => {
+    setRemovingImage(kind)
+    try {
+      await setImage(kind, null)
+    } finally {
+      setRemovingImage(null)
+    }
+  }
 
   return (
     <>
       <ProfileHero
-        user={{ ...profile, name, nick, bio, status }}
+        user={{ ...profile, name, nick, bio, status, accent }}
         status={`Профиль ${ON_THIS_DEVICE}, его видят друзья`}
         actions={
           link && (
@@ -181,7 +228,7 @@ function ProfileEditor({ profile }: { profile: LocalProfile }) {
           <Field title="Никнейм" hint="Латиница, цифры и подчёркивание. По нему вас находят друзья">
             <input value={nick} maxLength={24} aria-label="Никнейм" onChange={(e) => setNick(e.target.value)} />
           </Field>
-          <Field title="Статус" hint="Строка под именем: что сейчас на уме">
+          <Field title="Статус" hint="Пузырь над аватаром: что сейчас на уме">
             <input value={status} maxLength={STATUS_MAX} aria-label="Статус" placeholder="Например, слушаю всё подряд" onChange={(e) => setStatus(e.target.value)} />
           </Field>
           <Field title="О себе" hint={`${[...bio].length} из ${BIO_MAX}`}>
@@ -191,8 +238,8 @@ function ProfileEditor({ profile }: { profile: LocalProfile }) {
             (kind) =>
               profile[kind] && (
                 <Field key={kind} title={kind === 'avatar' ? 'Аватар' : 'Баннер'} hint="Друзья увидят изменение сразу" stack={false}>
-                  <button type="button" className="btn" onClick={() => void setImage(kind, null)}>
-                    Убрать
+                  <button type="button" className="btn" disabled={removingImage === kind} onClick={() => void removeImage(kind)}>
+                    {removingImage === kind ? 'Убираем…' : 'Убрать'}
                   </button>
                 </Field>
               )
@@ -200,12 +247,17 @@ function ProfileEditor({ profile }: { profile: LocalProfile }) {
         </div>
         <FormError text={error} />
         {changed && (
-          <button type="button" className="btn btn-primary profile-save" disabled={saving} onClick={() => run({ name, nick, bio, status })}>
-            {saving ? 'Сохраняем…' : 'Сохранить'}
-          </button>
+          <div className="profile-save-bar">
+            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void run({ name, nick, bio, status }, true)}>
+              {saving ? 'Сохраняем…' : 'Сохранить'}
+            </button>
+            <button type="button" className="btn" disabled={saving} onClick={reset}>
+              Отменить
+            </button>
+          </div>
         )}
       </section>
-      <StyleEditor profile={profile} onSave={run} />
+      <StyleEditor accent={accent} onPreview={setAccent} onSave={(patch) => run(patch)} />
       <PinnedEditor profile={profile} />
       <LayoutEditor profile={profile} />
     </>
@@ -215,7 +267,17 @@ function ProfileEditor({ profile }: { profile: LocalProfile }) {
 const failed = (e: Error) => toast(e.message, 'error')
 
 /** Ряд цветов: готовые и свой через палитру. */
-function ColorRow({ label, value, onPick }: { label: string; value?: string; onPick(color: string): void }) {
+function ColorRow({
+  label,
+  value,
+  onPickPreset,
+  onPickCustom
+}: {
+  label: string
+  value?: string
+  onPickPreset(color: string): void
+  onPickCustom(color: string): void
+}) {
   const custom = value && !ACCENT_PRESETS.includes(value) ? value : ''
   return (
     <div className="accent-row" role="radiogroup" aria-label={label}>
@@ -228,24 +290,42 @@ function ColorRow({ label, value, onPick }: { label: string; value?: string; onP
           aria-label={color}
           className={value === color ? 'is-active' : ''}
           style={{ background: color }}
-          onClick={() => onPick(color)}
+          onClick={() => onPickPreset(color)}
         />
       ))}
       <label className={`accent-custom ${custom ? 'is-active' : ''}`} title="Свой цвет" style={custom ? { background: custom } : undefined}>
-        <input type="color" aria-label={`${label}: свой цвет`} value={custom || value || '#a855f7'} onChange={(e) => onPick(e.target.value)} />
+        <input type="color" aria-label={`${label}: свой цвет`} value={custom || value || '#a855f7'} onChange={(e) => onPickCustom(e.target.value)} />
       </label>
     </div>
   )
 }
 
 /** Цвет профиля: шапка без баннера и аватар без картинки. */
-function StyleEditor({ profile, onSave }: { profile: LocalProfile; onSave(patch: Partial<LocalProfile>): Promise<void> }) {
-  // Палитра шлёт значение на каждое движение мыши: сохраняем, когда человек остановился.
+function StyleEditor({
+  accent,
+  onPreview,
+  onSave
+}: {
+  accent?: string
+  onPreview(color: string): void
+  onSave(patch: Partial<LocalProfile>): Promise<void>
+}) {
+  // Палитра шлёт значение на каждое движение мыши: превью мгновенное, сохранение — когда человек остановился.
   const timer = useRef(0)
-  const later = (patch: Partial<LocalProfile>) => {
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const pickPreset = (color: string) => {
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => void onSave(patch), 250)
+    onPreview(color)
+    void onSave({ accent: color })
   }
+
+  const pickCustom = (color: string) => {
+    onPreview(color)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => void onSave({ accent: color }), 180)
+  }
+
   return (
     <section className="settings-group">
       <h2>Оформление</h2>
@@ -255,7 +335,7 @@ function StyleEditor({ profile, onSave }: { profile: LocalProfile; onSave(patch:
             <span>Цвет профиля</span>
             <small>Шапка без баннера и аватар без картинки</small>
           </div>
-          <ColorRow label="Цвет профиля" value={profile.accent} onPick={(accent) => later({ accent })} />
+          <ColorRow label="Цвет профиля" value={accent} onPickPreset={pickPreset} onPickCustom={pickCustom} />
         </div>
       </div>
     </section>
@@ -270,8 +350,9 @@ function PinnedEditor({ profile }: { profile: LocalProfile }) {
       <h2>Треки в профиле</h2>
       <div className="settings-card">
         {pinned.length ? (
-          pinned.map((t, i) => (
-            <div key={t.id} className="setting-row">
+          pinned.map((t) => (
+            <div key={t.id} className="setting-row pinned-row">
+              <Cover src={t.cover} className="pinned-cover" />
               <div className="setting-text">
                 <span>{t.title}</span>
                 <small>{t.artist}</small>
@@ -281,7 +362,7 @@ function PinnedEditor({ profile }: { profile: LocalProfile }) {
                   type="button"
                   className="btn btn-light"
                   aria-label={`Убрать из профиля: ${t.title}`}
-                  onClick={() => void save({ pinned: (profile.pinned ?? []).filter((_, j) => j !== i) }).catch(failed)}
+                  onClick={() => void save({ pinned: (profile.pinned ?? []).filter((item) => item?.id !== t.id) }).catch(failed)}
                 >
                   <X size={15} />
                   Убрать
@@ -362,7 +443,7 @@ export function ProfilePage() {
           </button>
         ))}
       </div>
-      {tab === 'activity' ? <ActivityPane /> : profile && <ProfileEditor key={JSON.stringify([profile.nick, profile.name, profile.bio, profile.status])} profile={profile} />}
+      {tab === 'activity' ? <ActivityPane /> : profile && <ProfileEditor profile={profile} />}
     </div>
   )
 }

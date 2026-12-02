@@ -43,7 +43,7 @@ function Bar({ sec, top, screen }: { sec: number; top: number; screen?: boolean 
 
 function ActivityChart({ days }: { days: ActivityData['days'] }) {
   const [shown, setShown] = useState<string | null>(null)
-  const peak = Math.max(...days.flatMap((d) => [d.listenSec, d.screenSec ?? 0]))
+  const peak = Math.max(0, ...days.flatMap((d) => [d.listenSec, d.screenSec ?? 0]))
   const top = SCALE_STEPS.find((step) => step >= peak) ?? SCALE_STEPS[SCALE_STEPS.length - 1]
 
   return (
@@ -162,11 +162,19 @@ export function ActivityPane() {
 
   useEffect(() => {
     const load = () => {
+      if (document.hidden) return
       window.nocta.activity().then(setData).catch(() => {})
     }
     load()
     const timer = window.setInterval(load, REFRESH_MS)
-    return () => window.clearInterval(timer)
+    const onVisibility = () => {
+      if (!document.hidden) load()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [])
 
   const stopped = privateMode

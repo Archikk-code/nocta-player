@@ -252,6 +252,131 @@
   font-size: 12.5px;
 }
 
+.setup-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 440px;
+  margin: 16px auto 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--hover);
+  text-align: center;
+}
+
+.setup-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.setup-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--hover-strong);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.setup-badge.is-accent {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.setup-status-path {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setup-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 440px;
+  width: 100%;
+  margin: 14px auto 0;
+}
+
+.setup-choice {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  text-align: left;
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    transform var(--fast) var(--ease);
+}
+
+.setup-choice:hover {
+  background: var(--hover-strong);
+  border-color: var(--line-strong);
+}
+
+.setup-choice:active {
+  transform: scale(0.99);
+}
+
+.setup-choice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+.setup-choice.is-danger .setup-choice-icon {
+  color: var(--danger);
+}
+
+.setup-choice.is-danger:hover {
+  border-color: rgba(239, 68, 68, 0.42);
+}
+
+.setup-choice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-choice-text strong,
+.setup-choice-text small {
+  display: block;
+}
+
+.setup-choice-text strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.setup-choice-text small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.setup-choice-arrow {
+  flex: none;
+  color: var(--text-3);
+}
+
 .setup-themes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -37,6 +37,16 @@ export function isNewer(next: string, current: string): boolean {
   return false
 }
 
+export type InstallRelation = 'fresh' | 'update' | 'same' | 'downgrade'
+
+/** Сравнение версии установщика с уже установленной копией Nocta. */
+export function installRelation(installerVersion: string, existingVersion: string | null): InstallRelation {
+  if (!existingVersion) return 'fresh'
+  if (isNewer(installerVersion, existingVersion)) return 'update'
+  if (isNewer(existingVersion, installerVersion)) return 'downgrade'
+  return 'same'
+}
+
 export type UpdatePlatform = 'windows' | 'linux' | 'android' | 'ios'
 
 /** Установщик для Windows, AppImage для Linux, APK под процессор телефона, IPA для iPhone. */

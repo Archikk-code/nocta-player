@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isNewer, pickAsset, updateFrom } from '../src/shared/update.ts'
+import { installRelation, isNewer, pickAsset, updateFrom } from '../src/shared/update.ts'
 import { isProfileLink, parseInvite, profileLink } from '../src/shared/friends.ts'
 import { sourcesFor, DEFAULT_SETTINGS } from '../src/shared/types.ts'
 
@@ -61,4 +61,12 @@ test('iPhone: берётся IPA, а без него остаётся стран
   const ipa = { name: 'Nocta-0.17.0.ipa', browser_download_url: 'https://github.com/Archikk-code/nocta-player/releases/download/v0.17.0/Nocta-0.17.0.ipa' }
   assert.equal(pickAsset([...ASSETS, ipa], 'ios', 'arm64')?.name, 'Nocta-0.17.0.ipa')
   assert.equal(pickAsset(ASSETS, 'ios', 'arm64'), undefined)
+})
+
+test('installRelation различает чистую установку, обновление, ту же и более новую версию', () => {
+  assert.equal(installRelation('1.0.1', null), 'fresh')
+  assert.equal(installRelation('1.0.1', '1.0.0'), 'update')
+  assert.equal(installRelation('1.0.1', '1.0.1'), 'same')
+  assert.equal(installRelation('1.0.1', '1.0.2'), 'downgrade')
+  assert.equal(installRelation('1.1.0', '1.0.9'), 'update')
 })

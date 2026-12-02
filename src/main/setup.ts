@@ -75,6 +75,35 @@ async function readManifest(dir: string): Promise<Manifest | null> {
   }
 }
 
+async function readInstallLocation(registryKey: string): Promise<string | null> {
+  try {
+    const { stdout } = await run('reg', ['query', registryKey, '/v', 'InstallLocation'], { windowsHide: true })
+    const line = stdout.split(/\r?\n/).find((l) => l.includes('InstallLocation'))
+    if (!line) return null
+    const match = line.match(/REG_\w+\s+(.+)$/)
+    const value = match?.[1]?.trim()
+    return value || null
+  } catch {
+    return null
+  }
+}
+
+async function detectExisting(defaultDir: string, registryKey: string): Promise<{ dir: string; manifest: Manifest } | null> {
+  const candidates: string[] = []
+  const regDir = await readInstallLocation(registryKey)
+  if (regDir) candidates.push(regDir)
+  if (!candidates.some((c) => path.resolve(c).toLowerCase() === path.resolve(defaultDir).toLowerCase())) {
+    candidates.push(defaultDir)
+  }
+  for (const dir of candidates) {
+    const manifest = await readManifest(dir)
+    if (manifest && existsSync(path.join(dir, EXE_NAME))) {
+      return { dir, manifest }
+    }
+  }
+  return null
+}
+
 async function listFiles(root: string): Promise<{ rel: string; size: number }[]> {
   const out: { rel: string; size: number }[] = []
   const walk = async (dir: string) => {
@@ -146,19 +175,24 @@ class Installer {
   }
 
   private async info(): Promise<SetupInfo> {
-    const { defaultDir } = places()
+    const { defaultDir, registryKey } = places()
     const source = path.dirname(process.execPath)
-    const manifest = await readManifest(defaultDir)
+    const existing =
+      this.mode === 'uninstall'
+        ? await readManifest(source).then((manifest) => (manifest ? { dir: source, manifest } : null))
+        : await detectExisting(defaultDir, registryKey)
+    const targetDir = this.mode === 'uninstall' ? source : (existing?.dir ?? defaultDir)
     const sizeBytes = this.mode === 'install' ? (await listFiles(source)).reduce((n, f) => n + f.size, 0) : 0
     const saved = mergeSettings(this.settingsFile.read())
     return {
       mode: this.mode,
       version: app.getVersion(),
-      defaultDir: this.mode === 'uninstall' ? source : defaultDir,
-      existingVersion: manifest?.version ?? null,
+      defaultDir: targetDir,
+      existingVersion: existing?.manifest.version ?? null,
+      existingDir: existing?.dir ?? null,
       legacyInstalled: !SANDBOX && existsSync(OLD_INSTALLER),
       sizeBytes,
-      freeBytes: await freeBytes(defaultDir),
+      freeBytes: await freeBytes(targetDir),
       systemDark: nativeTheme.shouldUseDarkColors,
       theme: saved.theme,
       customTheme: saved.customTheme,
@@ -318,11 +352,24 @@ class Installer {
    * из того же exe и держат файлы ещё несколько мгновений. Удаляются только записи из манифеста.
    * EncodedCommand передаёт текст в UTF-16, поэтому кириллица в пути не ломается.
    */
-  private async uninstall(removeData: boolean): Promise<void> {
-    const dir = path.dirname(process.execPath)
+  private async uninstall(removeData: boolean, targetDir?: string): Promise<void> {
+    const runningDir = path.dirname(process.execPath)
+    const dir = targetDir ? normalizeTarget(targetDir) : runningDir
+    const selfUninstall = path.resolve(dir).toLowerCase() === path.resolve(runningDir).toLowerCase()
     const { desktop, startMenu, registryKey } = places()
     const manifest = await readManifest(dir)
     if (!manifest) throw new Error('Это не установленная копия Nocta.')
+
+    if (!selfUninstall) {
+      // Удаляем из внешнего установщика: убеждаемся заранее, что Nocta не запущена, прежде чем трогать файлы и ярлыки.
+      const exePath = path.join(dir, EXE_NAME)
+      if (existsSync(exePath)) {
+        await whenFree(async () => {
+          const handle = await fs.open(exePath, 'r+')
+          await handle.close()
+        })
+      }
+    }
 
     // Компонент доступа из версий до 0.17.0 лежит в Program Files: без удаления он остался бы в системе после программы.
     if (!SANDBOX) await removeLegacyAccess()
@@ -333,6 +380,14 @@ class Installer {
     // Ссылки nocta://u/… программа регистрирует сама при запуске: после удаления им некуда вести.
     if (!SANDBOX) await run('reg', ['delete', 'HKCU\\Software\\Classes\\nocta', '/f']).catch(() => {})
     if (!SANDBOX) app.setLoginItemSettings({ openAtLogin: false, path: path.join(dir, EXE_NAME) })
+
+    if (!selfUninstall) {
+      await whenFree(() => removeEntries(dir, [...manifest.entries, MANIFEST]))
+      const left = await fs.readdir(dir).catch(() => null)
+      if (left && left.length === 0) await fs.rmdir(dir).catch(() => {})
+      if (removeData) await fs.rm(app.getPath('userData'), { recursive: true, force: true }).catch(() => {})
+      return
+    }
 
     const quote = (s: string) => `'${s.replace(/'/g, "''")}'`
     const script = [
@@ -389,7 +444,7 @@ class Installer {
       await this.saveSettings({ theme })
     })
     handle('install', (options: SetupOptions) => this.install(options))
-    handle('uninstall', (removeData: boolean) => this.uninstall(removeData))
+    handle('uninstall', (removeData: boolean, targetDir?: string) => this.uninstall(removeData, targetDir))
     handle('finish', async (launch: boolean) => {
       if (launch) this.launchInstalled()
       setTimeout(() => app.quit(), 150)

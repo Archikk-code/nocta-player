@@ -5,6 +5,8 @@ export interface SetupInfo {
   version: string
   defaultDir: string
   existingVersion: string | null
+  /** Папка, в которой найдена текущая установка Nocta (если установлена). */
+  existingDir: string | null
   /** Стоит версия из старого установщика: она будет удалена, данные останутся. */
   legacyInstalled: boolean
   sizeBytes: number
@@ -35,7 +37,7 @@ export interface SetupApi {
   chooseDir(current: string): Promise<string | null>
   setTheme(theme: ThemeId): Promise<void>
   install(options: SetupOptions): Promise<void>
-  uninstall(removeData: boolean): Promise<void>
+  uninstall(removeData: boolean, targetDir?: string): Promise<void>
   finish(launch: boolean): Promise<void>
   close(): void
   minimize(): void
