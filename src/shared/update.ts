@@ -1,6 +1,6 @@
 /** Проверка обновлений по последнему релизу на GitHub: сравнение версий и выбор файла под платформу. */
 
-export const RELEASES_API = 'https://api.github.com/repos/Archikk-code/nocta-player/releases/latest'
+export const RELEASES_API = 'https://api.github.com/repos/ThreeTWOThreee/nocta-player/releases/latest'
 
 export interface UpdateInfo {
   version: string

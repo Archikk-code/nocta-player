@@ -1214,7 +1214,7 @@ const DEVELOPER = {
   pubkey: DEVELOPER_PUBKEY,
   nick: 'ArchiK',
   accent: '#a855f7',
-  github: 'https://github.com/Archikk-code'
+  github: 'https://github.com/ThreeTWOThreee'
 }
 
 function DeveloperCard() {

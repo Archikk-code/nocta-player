@@ -5,7 +5,7 @@ import { isProfileLink, parseInvite, profileLink } from '../src/shared/friends.t
 import { sourcesFor, DEFAULT_SETTINGS } from '../src/shared/types.ts'
 
 const ASSETS = ['Nocta-Setup-0.14.0.exe', 'Nocta-0.14.0.apk', 'Nocta-0.14.0-armv7.apk', 'Nocta-0.14.0-x86_64.apk', 'Nocta-0.14.0.AppImage'].map(
-  (name) => ({ name, browser_download_url: `https://github.com/Archikk-code/nocta-player/releases/download/v0.14.0/${name}` })
+  (name) => ({ name, browser_download_url: `https://github.com/ThreeTWOThreee/nocta-player/releases/download/v0.14.0/${name}` })
 )
 
 test('isNewer сравнивает по числам, а не по строкам', () => {
@@ -27,7 +27,7 @@ test('pickAsset выбирает файл под платформу и проц�
 })
 
 test('updateFrom: нет файла, черновик и старая версия', () => {
-  const release = { tag_name: 'v0.14.0', html_url: 'https://github.com/Archikk-code/nocta-player/releases/tag/v0.14.0', assets: ASSETS }
+  const release = { tag_name: 'v0.14.0', html_url: 'https://github.com/ThreeTWOThreee/nocta-player/releases/tag/v0.14.0', assets: ASSETS }
   assert.equal(updateFrom(release, '0.13.0', 'windows', 'x64')?.url.endsWith('Nocta-Setup-0.14.0.exe'), true)
   assert.equal(updateFrom({ ...release, assets: [] }, '0.13.0', 'linux', 'x64')?.url, release.html_url)
   assert.equal(updateFrom({ ...release, draft: true }, '0.13.0', 'windows', 'x64'), null)
@@ -58,7 +58,7 @@ test('sourcesFor: лента и поиск видят только свои ис
 })
 
 test('iPhone: берётся IPA, а без него остаётся страница релиза', () => {
-  const ipa = { name: 'Nocta-0.17.0.ipa', browser_download_url: 'https://github.com/Archikk-code/nocta-player/releases/download/v0.17.0/Nocta-0.17.0.ipa' }
+  const ipa = { name: 'Nocta-0.17.0.ipa', browser_download_url: 'https://github.com/ThreeTWOThreee/nocta-player/releases/download/v0.17.0/Nocta-0.17.0.ipa' }
   assert.equal(pickAsset([...ASSETS, ipa], 'ios', 'arm64')?.name, 'Nocta-0.17.0.ipa')
   assert.equal(pickAsset(ASSETS, 'ios', 'arm64'), undefined)
 })
