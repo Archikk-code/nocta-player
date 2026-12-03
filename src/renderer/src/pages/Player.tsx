@@ -623,6 +623,7 @@ function SyncedLyrics({ lines }: { lines: NonNullable<Lyrics['synced']> }) {
       ref={container}
       className="lyrics-synced"
       onWheel={byHand}
+      onTouchMove={byHand}
       onPointerDown={(e) => e.target === e.currentTarget && byHand()}
     >
       {lines.map((line, i) => (

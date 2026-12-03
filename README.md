@@ -7,7 +7,7 @@
 **Кроссплатформенный музыкальный плеер без рекламы, подписок и центральных серверов.**<br/>
 SoundCloud, Spotify, Audius, Deezer, Apple Music и ваши локальные файлы — в одном окне на Windows, Android, iPhone и Linux.
 
-[![Версия](https://img.shields.io/badge/версия-1.0.1-8b5cf6?style=for-the-badge)](../../releases/latest)
+[![Версия](https://img.shields.io/badge/версия-1.0.2-8b5cf6?style=for-the-badge)](../../releases/latest)
 [![Telegram](https://img.shields.io/badge/Telegram-@noctapla-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/noctapla)
 
 [![Windows](https://img.shields.io/badge/Windows-EXE-0078D4?style=flat-square&logo=windows&logoColor=white)](../../releases/latest)
@@ -110,10 +110,10 @@ SoundCloud, Spotify, Audius, Deezer, Apple Music и ваши локальные 
 
 | Платформа | Файл | Инструкция по установке |
 |---|---|---|
-| **Windows 10 / 11** (x64) | `Nocta-Setup-1.0.1.exe` | Запустите установщик: если Nocta уже установлена, мастер предложит обновить, переустановить или удалить программу. |
-| **Android 8+** | `Nocta-1.0.1.apk` | Откройте `.apk` на телефоне и разрешите установку из этого источника. Для старых 32-битных устройств — `-armv7.apk`, для эмуляторов — `-x86_64.apk`. |
-| **iPhone (iOS)** | `Nocta-1.0.1.ipa` | Неподписанный `.ipa`: установите через **AltStore**, **SideStore** или **Sideloadly** со своим Apple ID (или через **TrollStore**). |
-| **Linux** (x64) | `Nocta-1.0.1.AppImage` | Выполните `chmod +x Nocta-1.0.1.AppImage` и запустите файл. |
+| **Windows 10 / 11** (x64) | `Nocta-Setup-1.0.2.exe` | Запустите установщик: если Nocta уже установлена, мастер предложит обновить, переустановить или удалить программу. |
+| **Android 8+** | `Nocta-1.0.2.apk` | Откройте `.apk` на телефоне и разрешите установку из этого источника. Для старых 32-битных устройств — `-armv7.apk`, для эмуляторов — `-x86_64.apk`. |
+| **iPhone (iOS)** | `Nocta-1.0.2.ipa` | Неподписанный `.ipa`: установите через **AltStore**, **SideStore** или **Sideloadly** со своим Apple ID (или через **TrollStore**). |
+| **Linux** (x64) | `Nocta-1.0.2.AppImage` | Выполните `chmod +x Nocta-1.0.2.AppImage` и запустите файл. |
 
 > [!NOTE]
 > Установщик для Windows не имеет платной цифровой подписи, поэтому SmartScreen при первом запуске может показать предупреждение: нажмите **«Подробнее» → «Выполнить в любом случае»**.

@@ -128,10 +128,23 @@ function pickFiles(multiple: boolean, extensions: string[]): Promise<File[]> {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = multiple
+    input.style.cssText = 'position:fixed;left:-9999px;opacity:0;pointer-events:none'
     // Android не знает типов .m3u8 и .xspf: с фильтром по расширению их было бы не выбрать.
     if (extensions.includes('json') && extensions.length === 1) input.accept = 'application/json,.json'
-    input.onchange = () => resolve([...(input.files ?? [])])
-    input.addEventListener('cancel', () => resolve([]))
+    let settled = false
+    const finish = (files: File[]) => {
+      if (settled) return
+      settled = true
+      window.removeEventListener('focus', onFocus)
+      input.remove()
+      resolve(files)
+    }
+    // На старом Android WebView (до Chrome 113) события cancel нет: возврат фокуса после закрытия диалога освобождает промис.
+    const onFocus = () => window.setTimeout(() => finish([...(input.files ?? [])]), 450)
+    input.onchange = () => finish([...(input.files ?? [])])
+    input.addEventListener('cancel', () => finish([]))
+    document.body.appendChild(input)
+    window.addEventListener('focus', onFocus, { once: true })
     input.click()
   })
 }

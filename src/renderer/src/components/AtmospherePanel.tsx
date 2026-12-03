@@ -65,8 +65,17 @@ export function AtmospherePanel() {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onBack = (e: Event) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setOpen(false)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('nocta-back', onBack, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nocta-back', onBack, true)
+    }
   }, [open, setOpen])
 
   if (!mounted) return null

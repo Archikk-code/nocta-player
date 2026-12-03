@@ -1768,6 +1768,10 @@ input[type='color'] {
     width: min(240px, 60%);
     align-self: center;
   }
+
+  .lyrics-mode .lyrics-synced button {
+    font-size: 22px;
+  }
 }
 
 .lyrics-plain {
@@ -2207,6 +2211,9 @@ input[type='color'] {
 .menu {
   position: fixed;
   min-width: 226px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 24px);
+  overflow-y: auto;
   padding: 5px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -5758,7 +5765,19 @@ kbd {
 }
 
 :root[data-mobile] .player-extras {
-  justify-content: space-around;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+:root[data-mobile] .drawer {
+  top: calc(48px + var(--safe-top) + 6px);
+  right: 8px;
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + 8px);
+  left: 8px;
+  width: auto;
+  max-width: none;
+  padding: 14px;
 }
 
 :root[data-mobile] .mix-art {

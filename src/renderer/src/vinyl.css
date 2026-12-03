@@ -435,6 +435,10 @@
 
 /* Телефон: проигрыватель на всю ширину, ящик листается пальцем. */
 
+:root[data-ui='vinyl'][data-mobile] .player-art {
+  width: min(90%, 40vh);
+}
+
 :root[data-ui='vinyl'][data-mobile] .vinyl-hero {
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;

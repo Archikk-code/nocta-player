@@ -130,8 +130,17 @@ export function PlaylistContextMenu() {
   useEffect(() => {
     if (!menu) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const onBack = (e: Event) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      close()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('nocta-back', onBack, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nocta-back', onBack, true)
+    }
   }, [menu])
 
   useLayoutEffect(() => {

@@ -58,14 +58,26 @@ export function Toasts() {
   )
 }
 
-function useEscape(onClose: () => void) {
+function useEscape(onClose: () => void, active = true) {
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
+    if (!active) return
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') close.current()
+    }
+    const onBack = (e: Event) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      close.current()
     }
     window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [onClose])
+    window.addEventListener('nocta-back', onBack, true)
+    return () => {
+      window.removeEventListener('keydown', handler)
+      window.removeEventListener('nocta-back', onBack, true)
+    }
+  }, [active])
 }
 
 export function TrackContextMenu() {
@@ -83,14 +95,14 @@ export function TrackContextMenu() {
   const box = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const close = () => openMenu(null)
-  useEscape(close)
+  useEscape(close, Boolean(menu))
 
   useLayoutEffect(() => {
     if (!menu || !box.current) return
     const { width, height } = box.current.getBoundingClientRect()
     setPosition({
-      left: Math.min(menu.x, window.innerWidth - width - 12),
-      top: Math.min(menu.y, window.innerHeight - height - 12)
+      left: Math.max(12, Math.min(menu.x, window.innerWidth - width - 12)),
+      top: Math.max(12, Math.min(menu.y, window.innerHeight - height - 12))
     })
   }, [menu])
 
@@ -527,7 +539,7 @@ export function EqPanel() {
   const settings = useSettings((s) => s.settings)
   const update = useSettings((s) => s.update)
   const close = () => setOpen(false)
-  useEscape(close)
+  useEscape(close, open)
   const { mounted, closing } = usePresence(open)
   if (!mounted) return null
 

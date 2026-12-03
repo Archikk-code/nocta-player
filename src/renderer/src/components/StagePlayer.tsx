@@ -414,8 +414,17 @@ export function StagePlayer({ track, onExit }: { track: Track; onExit(): void })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onExit()
     }
+    const onBack = (e: Event) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      onExit()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('nocta-back', onBack, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nocta-back', onBack, true)
+    }
   }, [onExit])
 
   useEffect(() => {
@@ -438,6 +447,21 @@ export function StagePlayer({ track, onExit }: { track: Track; onExit(): void })
 
   return (
     <div className="stage-mode">
+      <div className="stage-mobile-top">
+        <button
+          type="button"
+          className="stage-exit-btn"
+          title="Вернуться назад"
+          onClick={() => (hasHistory ? back() : navigate({ name: 'home' }))}
+        >
+          <ArrowLeft size={15} />
+          Назад
+        </button>
+        <button type="button" className="stage-exit-btn is-primary" onClick={onExit}>
+          <X size={15} />
+          Обычный вид
+        </button>
+      </div>
       <div className="stage-grid">
         <div className="stage-left">
           <div className="stage-cover-card">
@@ -516,14 +540,14 @@ export function StagePlayer({ track, onExit }: { track: Track; onExit(): void })
               </IconButton>
               <button
                 type="button"
-                className="stage-exit-btn"
+                className="stage-exit-btn stage-desktop-only"
                 title="Вернуться назад"
                 onClick={() => (hasHistory ? back() : navigate({ name: 'home' }))}
               >
                 <ArrowLeft size={15} />
                 Назад
               </button>
-              <button type="button" className="stage-exit-btn" onClick={onExit}>
+              <button type="button" className="stage-exit-btn stage-desktop-only" onClick={onExit}>
                 <X size={15} />
                 Обычный вид
               </button>

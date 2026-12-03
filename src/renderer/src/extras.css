@@ -80,7 +80,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 10px;
+  padding: calc(10px + var(--safe-top, 0px)) 10px calc(10px + var(--safe-bottom, 0px));
 }
 
 .pl-menu {
@@ -102,6 +102,8 @@
   position: relative;
   width: 100%;
   max-width: 440px;
+  max-height: calc(84vh - var(--safe-bottom, 0px));
+  overflow-y: auto;
   padding: 14px;
   border-radius: 22px;
   animation: pl-sheet-in 220ms var(--ease);
@@ -502,10 +504,10 @@
   .atmo-backdrop {
     align-items: flex-end;
     justify-content: center;
-    padding: 10px;
+    padding: calc(10px + var(--safe-top, 0px)) 10px calc(10px + var(--safe-bottom, 0px));
   }
   .atmo-panel {
     width: 100%;
-    max-height: 82vh;
+    max-height: calc(82vh - var(--safe-bottom, 0px));
   }
 }

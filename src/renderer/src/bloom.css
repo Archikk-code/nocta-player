@@ -456,6 +456,19 @@
   height: 32px;
 }
 
+:root[data-ui='bloom'][data-mobile] .bloom-arrow.is-prev {
+  left: 4px;
+}
+
+:root[data-ui='bloom'][data-mobile] .bloom-arrow.is-next {
+  right: 4px;
+}
+
+:root[data-ui='bloom'][data-mobile] .bloom-caption {
+  max-width: 100%;
+  padding: 0 8px;
+}
+
 /* Миниатюра Bloom в настройках */
 .ui-preview.is-bloom {
   position: relative;

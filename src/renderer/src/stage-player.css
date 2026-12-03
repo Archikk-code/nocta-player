@@ -564,6 +564,10 @@
   gap: 6px;
 }
 
+.stage-mobile-top {
+  display: none;
+}
+
 .stage-exit-btn {
   display: inline-flex;
   align-items: center;
@@ -575,7 +579,13 @@
   color: #fff;
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.stage-exit-btn.is-primary {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .stage-exit-btn:hover {
@@ -805,8 +815,18 @@
   color: #15151a;
 }
 
+:root[data-kind='light'] .stage-exit-btn.is-primary {
+  background: #15151a;
+  border-color: transparent;
+  color: #fff;
+}
+
 :root[data-kind='light'] .stage-exit-btn:hover {
   background: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-kind='light'] .stage-exit-btn.is-primary:hover {
+  background: #272730;
 }
 
 :root[data-kind='light'] .stage-lyric-line {
@@ -825,21 +845,273 @@
   color: rgba(21, 21, 26, 0.84);
 }
 
-/* Мобильный Live Stage */
+/* Компактный Live Stage для телефона и узких экранов: кнопка выхода всегда сверху, всё умещается на экран. */
 @media (max-width: 860px) {
   .stage-mode {
-    padding: 12px 12px 24px;
-    min-height: auto;
+    padding: 8px 12px calc(14px + var(--safe-bottom, 0px));
+    min-height: calc(100vh - 48px - var(--safe-top, 0px));
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
+
+  .stage-mobile-top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .stage-mobile-top .stage-exit-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .stage-desktop-only {
+    display: none;
+  }
+
   .stage-grid {
-    grid-template-columns: 1fr;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
-  .stage-right {
-    min-height: 300px;
-    max-height: 56vh;
+
+  .stage-left {
+    gap: 8px;
+    min-width: 0;
   }
-  .stage-lyric-line {
+
+  .stage-cover-card {
+    aspect-ratio: auto;
+    height: 122px;
+    border-radius: 18px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  }
+
+  .stage-now-pill {
+    top: 8px;
+    left: 8px;
+    padding: 3px 9px;
+    font-size: 10.5px;
+    gap: 5px;
+  }
+
+  .stage-bar {
+    padding: 10px 12px 8px;
+    border-radius: 16px;
+    gap: 6px;
+  }
+
+  .stage-bar-top {
+    gap: 8px;
+  }
+
+  .stage-bar-title strong {
+    font-size: 14.5px;
+  }
+
+  .stage-bar-title span {
+    font-size: 12px;
+  }
+
+  .stage-round {
+    width: 32px;
+    height: 32px;
+  }
+
+  .stage-round.is-main {
+    width: 36px;
+    height: 36px;
+  }
+
+  .stage-widgets {
+    gap: 8px;
+  }
+
+  .stage-widget {
+    min-height: 94px;
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .stage-w-swap {
+    top: 7px;
+    right: 9px;
+    font-size: 9px;
+  }
+
+  .stage-widget-inner {
+    gap: 4px;
+  }
+
+  .stage-w-head {
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .stage-w-big strong {
     font-size: 22px;
   }
+
+  .stage-w-big small {
+    font-size: 10px;
+  }
+
+  .stage-w-bars {
+    height: 22px;
+    gap: 2px;
+  }
+
+  .stage-w-list {
+    gap: 4px;
+  }
+
+  .stage-w-track {
+    gap: 5px;
+    padding: 2px 4px;
+  }
+
+  .stage-w-track .cover {
+    width: 20px;
+    height: 20px;
+  }
+
+  .stage-w-track b {
+    font-size: 10.5px;
+  }
+
+  .stage-w-track small {
+    font-size: 9.5px;
+  }
+
+  .stage-w-ring-row {
+    gap: 8px;
+  }
+
+  .stage-w-ring {
+    width: 44px;
+    height: 44px;
+  }
+
+  .stage-w-ring span {
+    width: 34px;
+    height: 34px;
+    font-size: 10px;
+  }
+
+  .stage-w-ring-meta strong {
+    font-size: 18px;
+  }
+
+  .stage-w-radar {
+    height: 46px;
+  }
+
+  .stage-w-me {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.08), 0 0 0 16px rgba(255, 255, 255, 0.04);
+  }
+
+  .stage-w-dot {
+    width: 6px;
+    height: 6px;
+    transform: rotate(var(--a, 0deg)) translateY(-18px);
+  }
+
+  .stage-w-count {
+    font-size: 18px;
+  }
+
+  .stage-w-clock {
+    font-size: 19px;
+    margin-top: 2px;
+  }
+
+  .stage-w-clock em {
+    font-size: 12px;
+  }
+
+  .stage-right {
+    min-height: 215px;
+    max-height: 40vh;
+    min-width: 0;
+  }
+
+  .stage-right-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .stage-live-badge {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .stage-live-badge em {
+    padding: 2px 5px;
+    font-size: 9.5px;
+  }
+
+  .stage-source-tag {
+    display: none;
+  }
+
+  .stage-right-actions {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .stage-right-actions .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .stage-lyrics-scroll {
+    padding: 12px 4px 36%;
+    gap: 10px;
+  }
+
+  .stage-lyric-line {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+
+  .stage-lyrics-plain {
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 4px 2px 32px;
+  }
+}
+
+/* На телефоне в ландшафте (>860px ширины) всё равно показываем компактную верхнюю полосу выхода. */
+:root[data-mobile] .stage-mobile-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+:root[data-mobile] .stage-desktop-only {
+  display: none;
+}
+
+:root[data-mobile] .stage-mode {
+  padding-bottom: calc(14px + var(--safe-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
 }

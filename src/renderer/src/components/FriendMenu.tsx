@@ -25,18 +25,30 @@ export function FriendContextMenu() {
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const close = () => useFriendMenu.setState({ open: null })
 
-  // Escape закрывает меню, как и другие всплывающие окна.
+  // Escape и кнопка «Назад» телефона закрывают меню, как и другие всплывающие окна.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const onBack = (e: Event) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      close()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('nocta-back', onBack, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nocta-back', onBack, true)
+    }
   }, [open])
 
   useLayoutEffect(() => {
     if (!open || !box.current) return
     const { width, height } = box.current.getBoundingClientRect()
-    setPosition({ left: Math.min(open.x, window.innerWidth - width - 12), top: Math.min(open.y, window.innerHeight - height - 12) })
+    setPosition({
+      left: Math.max(12, Math.min(open.x, window.innerWidth - width - 12)),
+      top: Math.max(12, Math.min(open.y, window.innerHeight - height - 12))
+    })
   }, [open])
 
   if (!open || !friend) return null
