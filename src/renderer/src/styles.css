@@ -1824,8 +1824,10 @@ input[type='color'] {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  height: 100%;
   border-radius: var(--radius-s);
   text-align: left;
+  cursor: pointer;
 }
 
 .mini-open {
@@ -5784,6 +5786,13 @@ kbd {
 
 :root[data-mobile] .slider:not(.slider-vertical) {
   height: 28px;
+}
+
+/* В мини-плеере на телефоне тонкая полоска прогресса строго по верхнему краю и не перехватывает нажатия по кнопкам. */
+:root[data-mobile] .mini > .slider {
+  top: -6px;
+  height: 16px;
+  pointer-events: none;
 }
 
 :root[data-mobile] .chat-msg {

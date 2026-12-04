@@ -2,7 +2,6 @@ import { SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react'
 import { usePlayer } from '../store/player'
 import { useSettings } from '../store/settings'
 import { useUi } from '../store/ui'
-import { ArtistLinks } from './ArtistLinks'
 import { PlayButton, ProgressBar, RepeatButton, ShuffleButton, useCurrentTrack, VolumeControl } from './Controls'
 import { Cover, IconButton, PreviewChip } from './ui'
 import { PlayingSource } from './SourceMark'
@@ -40,19 +39,21 @@ export function MiniPlayer() {
       )}
       <ProgressBar compact />
       <div className="mini-body">
-        <div className="mini-track">
-          <button type="button" className="mini-open" aria-label="Открыть плеер" title="Открыть плеер" onClick={() => navigate({ name: 'player' })}>
+        <button
+          type="button"
+          className="mini-track"
+          aria-label="Открыть плеер"
+          title="Открыть плеер"
+          onClick={() => navigate({ name: 'player' })}
+        >
+          <span className="mini-open">
             {vinyl ? <VinylRecord cover={track.cover} spinning={playing} className="vinyl-mini" /> : <Cover src={track.cover} />}
-          </button>
-          <span>
-            <button type="button" className="mini-title" title="Открыть плеер" onClick={() => navigate({ name: 'player' })}>
-              {track.title}
-            </button>
-            <small>
-              <ArtistLinks artist={track.artist} />
-            </small>
           </span>
-        </div>
+          <span className="mini-meta">
+            <strong className="mini-title">{track.title}</strong>
+            <small>{track.artist}</small>
+          </span>
+        </button>
         {stream && !lean && <PlayingSource source={track.source} via={stream.via} />}
         {stream?.quality === 'preview' && <PreviewChip />}
         {/* mini-wide: кнопки, которым на узкой полоске телефона нет места. Прячутся по классу, а не по номеру в ряду. */}
