@@ -519,6 +519,7 @@ input[type='color'] {
   border: 0;
   background: none;
   cursor: pointer;
+  touch-action: none;
 }
 
 .slider::-webkit-slider-runnable-track {
@@ -4607,8 +4608,9 @@ kbd {
 
 .room-invite {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 10px 12px;
   border-radius: var(--radius);
   background: rgba(var(--accent-rgb), 0.08);
@@ -5778,6 +5780,23 @@ kbd {
   width: auto;
   max-width: none;
   padding: 14px;
+}
+
+:root[data-mobile] .slider:not(.slider-vertical) {
+  height: 28px;
+}
+
+:root[data-mobile] .chat-msg {
+  max-width: 86%;
+}
+
+:root[data-mobile] .chat-track {
+  min-width: 0;
+  width: 100%;
+}
+
+:root[data-mobile] .has-mini .chat-composer {
+  bottom: 64px;
 }
 
 :root[data-mobile] .mix-art {

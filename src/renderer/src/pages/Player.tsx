@@ -31,7 +31,7 @@ import { PlayingSource } from '../components/SourceMark'
 import { LYRICS_BUSY, SOURCE_META, type Lyrics, type SourceStats, type Track } from '../../../shared/types'
 import { countLabel, formatCompact, formatDuration, LIKES, PLAYS, REPOSTS } from '../lib/format'
 import { withoutDisliked } from '../lib/dislikes'
-import { glide, GLIDE_MS } from '../lib/glide'
+import { glide, GLIDE_MS, scrollTargetFor } from '../lib/glide'
 import { animateChange, animateMorph, canAnimate } from '../lib/transitions'
 import { MOBILE } from '../lib/platform'
 import { useLibrary } from '../store/library'
@@ -599,17 +599,24 @@ function SyncedLyrics({ lines }: { lines: NonNullable<Lyrics['synced']> }) {
   const stopGlide = useRef<() => void>(() => {})
 
   useEffect(() => {
+    placed.current = false
+    scrolledByHand.current = 0
+    stopGlide.current()
+    if (container.current) container.current.scrollTop = 0
+  }, [lines])
+
+  useEffect(() => {
     const box = container.current
     if (!box || Date.now() - scrolledByHand.current < FOLLOW_PAUSE_MS) return
     const el = box.children[active] as HTMLElement | undefined
-    const top = el ? el.offsetTop - box.clientHeight * FOLLOW_ANCHOR + el.clientHeight / 2 : 0
+    const top = el ? scrollTargetFor(box, el, FOLLOW_ANCHOR) : 0
     stopGlide.current()
     // При открытии панели текст сразу встаёт на место, дальше едет плавно, вместе с увеличением строки.
     if (placed.current && canAnimate()) {
       stopGlide.current = glide(box, top, useSettings.getState().settings.motion === 'fast' ? GLIDE_MS / 2 : GLIDE_MS)
     } else box.scrollTop = top
     placed.current = true
-  }, [active])
+  }, [active, lines])
 
   useEffect(() => () => stopGlide.current(), [])
 

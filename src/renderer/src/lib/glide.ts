@@ -9,6 +9,35 @@ export const GLIDE_MS = 700
 /** Мягкий разгон и мягкое торможение: без толчка в начале и без удара в конце. */
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
+export interface ScrollBoxLike {
+  scrollTop: number
+  scrollHeight: number
+  clientHeight: number
+  getBoundingClientRect(): { top: number }
+}
+
+export interface ScrollItemLike {
+  offsetParent: unknown
+  offsetTop: number
+  offsetHeight: number
+  getBoundingClientRect(): { top: number }
+}
+
+/**
+ * Позиция scrollTop, при которой центр строки el окажется на доле anchor высоты контейнера box.
+ * Если у box нет position: relative (offsetParent !== box), offsetTop берётся относительно внешнего блока
+ * и на телефоне уводит строку на сотни пикселей вверх — поэтому считаем через разницу getBoundingClientRect().
+ */
+export function scrollTargetFor(box: ScrollBoxLike, el: ScrollItemLike, anchor: number): number {
+  const topInScroll =
+    el.offsetParent === box
+      ? el.offsetTop
+      : box.scrollTop + (el.getBoundingClientRect().top - box.getBoundingClientRect().top)
+  const raw = topInScroll - box.clientHeight * anchor + el.offsetHeight / 2
+  const max = Math.max(0, box.scrollHeight - box.clientHeight)
+  return Math.max(0, Math.min(raw, max))
+}
+
 /** Возвращает отмену: новая строка или ручная прокрутка обрывают движение там, где оно есть. */
 export function glide(box: HTMLElement, top: number, ms = GLIDE_MS): () => void {
   const from = box.scrollTop

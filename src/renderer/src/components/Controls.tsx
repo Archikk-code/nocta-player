@@ -88,10 +88,18 @@ export function Transport() {
 }
 
 export function ProgressBar({ compact }: { compact?: boolean }) {
+  const trackId = usePlayer((s) => s.queue[s.index]?.id)
   const position = useTime((s) => s.position)
   const duration = useTime((s) => s.duration)
   const seek = usePlayer((s) => s.seek)
   const [drag, setDrag] = useState<number | null>(null)
+  const dragging = useRef(false)
+
+  useEffect(() => {
+    dragging.current = false
+    setDrag(null)
+  }, [trackId])
+
   const shown = drag ?? position
   const slider = (
     <Slider
@@ -100,8 +108,13 @@ export function ProgressBar({ compact }: { compact?: boolean }) {
       value={Math.min(shown, duration || 0)}
       max={duration || 1}
       step={0.1}
-      onChange={setDrag}
+      onChange={(v) => {
+        dragging.current = true
+        setDrag(v)
+      }}
       onCommit={(v) => {
+        if (!dragging.current) return
+        dragging.current = false
         seek(v)
         setDrag(null)
       }}

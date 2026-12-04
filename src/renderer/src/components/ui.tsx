@@ -120,6 +120,7 @@ export function Slider({
       aria-label={label}
       onChange={(e) => onChange(Number(e.target.value))}
       onPointerUp={(e) => onCommit?.(Number(e.currentTarget.value))}
+      onPointerCancel={(e) => onCommit?.(Number(e.currentTarget.value))}
       onKeyUp={(e) => onCommit?.(Number(e.currentTarget.value))}
     />
   )

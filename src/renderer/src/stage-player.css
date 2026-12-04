@@ -600,6 +600,7 @@
 }
 
 .stage-lyrics-scroll {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: 28px 6px 45%;
@@ -1078,7 +1079,7 @@
   }
 
   .stage-lyrics-scroll {
-    padding: 12px 4px 36%;
+    padding: 24px 4px 45%;
     gap: 10px;
   }
 

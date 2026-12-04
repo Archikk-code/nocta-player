@@ -4,7 +4,7 @@ import { mediaSrc } from '../../../shared/media.ts'
 import type { ActivitySummary } from '../../../shared/activity'
 import type { Lyrics, Track } from '../../../shared/types'
 import { formatDuration } from '../lib/format'
-import { glide, GLIDE_MS } from '../lib/glide'
+import { glide, GLIDE_MS, scrollTargetFor } from '../lib/glide'
 import { canAnimate } from '../lib/transitions'
 import { cardName, useFriends } from '../store/friends'
 import { engine, usePlayer, useTime } from '../store/player'
@@ -334,17 +334,24 @@ function StageSyncedLyrics({ lines, durationSec }: { lines: NonNullable<Lyrics['
   const stopGlide = useRef<() => void>(() => {})
 
   useEffect(() => {
+    placed.current = false
+    manualAt.current = 0
+    stopGlide.current()
+    if (container.current) container.current.scrollTop = 0
+  }, [lines])
+
+  useEffect(() => {
     const box = container.current
     if (!box || Date.now() - manualAt.current < 3500) return
     const idx = Math.max(0, active)
     const el = box.children[idx] as HTMLElement | undefined
-    const top = el ? el.offsetTop - box.clientHeight * 0.36 + el.clientHeight / 2 : 0
+    const top = el ? scrollTargetFor(box, el, 0.36) : 0
     stopGlide.current()
     if (placed.current && canAnimate()) {
       stopGlide.current = glide(box, top, useSettings.getState().settings.motion === 'fast' ? GLIDE_MS / 2 : GLIDE_MS)
     } else box.scrollTop = top
     placed.current = true
-  }, [active])
+  }, [active, lines])
 
   useEffect(() => () => stopGlide.current(), [])
 

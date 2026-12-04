@@ -271,7 +271,7 @@ function RoomView() {
               type="button"
               className="btn"
               onClick={() => {
-                void navigator.clipboard.writeText(room.code!)
+                void navigator.clipboard?.writeText(room.code!).catch(() => {})
                 setCopied(true)
                 window.setTimeout(() => setCopied(false), 1500)
               }}
